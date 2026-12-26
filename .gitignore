@@ -1,0 +1,20 @@
+node_modules/
+dist/
+coverage/
+.voxtype-data/
+/.voxtype-test-*/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local speech data and model files
+models/
+recordings/
+*.wav
+*.gguf
+*.sqlite*
+*.db

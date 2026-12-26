@@ -1,0 +1,334 @@
+# VoxType
+
+VoxType is an offline-first voice typing project for Windows. The current
+**Development Alpha** supports resumable onboarding, local preferences,
+an optional global shortcut for visual previews and an explicit microphone
+test in Settings. Settings → About shows version and feature information.
+Model installation, language conversion and transcription are future work.
+
+Windows packaging, installer generation and public deployment are deferred
+until core voice typing works. See the [release guide](docs/RELEASE.md)
+and [changelog](CHANGELOG.md).
+
+## Run on Windows
+
+Use Node.js 22.12 or newer with npm. Open Command Prompt in the project root.
+For a fresh checkout, install the locked dependencies and run the app.
+
+```bat
+npm ci
+npm test
+npm run dev
+```
+
+PowerShell users can run the same commands with `npm.cmd` if Windows blocks
+`npm.ps1`. No policy change is needed.
+
+The install needs internet access for npm packages and the Electron runtime
+unless cached. The postinstall step uses Electron's bundled installer so that
+the desktop app can launch offline after setup. No account, model or microphone
+permission is needed.
+
+| Command | Behavior |
+| --- | --- |
+| `npm run dev` | Build once and launch the desktop app. Close and rerun after edits. |
+| `npm run build` | Bundle the renderer into `dist/` with relative asset paths. |
+| `npm start` | Open the existing build. Run the build first on a fresh checkout. |
+| `npm test` | Run offline Node tests, including synthetic audio, fake media devices and shortcut adapters. |
+| `node scripts/validate-build.cjs` | Check the current renderer output and Electron files without executing the bundles. |
+
+## How it works
+
+- `desktop/launch.cjs` starts the project-local Electron executable. It clears
+  inherited Node-only mode for that child process.
+- `desktop/main.cjs` owns the window and permissions. It passes Electron's
+  packaged state to `desktop/config.cjs`, reads the theme before creating the
+  window and loads only the built HTML and local assets.
+- `desktop/preload.cjs` exposes six operations under `window.voxtype.preferences`.
+  They are `get`, `update`, `step`, `complete`, `restart` and `reset`. Main
+  checks the sending window, main frame, exact local URL, argument shapes and
+  256-byte payload limit. The sandboxed renderer receives no raw IPC or file API.
+- `index.html` sets the content security policy. `src/renderer/main.jsx` mounts
+  the React shell. The preferences hook loads the saved choices before showing
+  setup or Home and keeps the controls synchronized across screens.
+- `src/renderer/features/` contains the six screens and four-step onboarding.
+  Shared controls and voice artwork live in `components/`. Theme colors,
+  spacing and motion defaults live in `styles/tokens.css`.
+- `src/core/metadata.js` reads the product name, description and version from
+  the package manifest. `src/core/features.js` distinguishes working controls
+  from previews and planned features. An implemented feature can still need
+  a model or be unavailable at runtime. Dictation is currently unavailable.
+- `src/core/session.js` is plain JavaScript, independent of React and Electron.
+  Start creates a new ID. Stop moves listening to processing. A nonblank result
+  opens review, while silence returns to idle. Dismiss clears review and cancel
+  clears any active phase. All events after start must carry the matching ID.
+  A shortcut preview borrows the session ID and cancellation transitions
+  without connecting an audio source. The widget demo remains independent.
+
+## Global shortcut preview
+
+Shortcuts are **off by default**. Go to **Home → Shortcut settings** or
+**Settings → Keyboard shortcuts**. Choose **Ctrl + Shift + Space** (default),
+**Ctrl + Alt + Space** or **Ctrl + Shift + F8**. Changing a disabled
+shortcut only saves the choice. **Enable global shortcut** opts in to
+system-wide activation while VoxType runs, including on later launches.
+The switch shows the saved preference. **Active** confirms registration.
+
+Press once to start a visual preview and again to stop. Home shows
+**Shortcut preview active**, **Microphone off** and **Stop preview**.
+Escape within VoxType also stops the preview when focus is in the app
+shell outside a dialog. No global Escape binding is registered. A preview
+expires after 30 seconds. The shortcut cannot activate the microphone, insert
+text, open a separate overlay, send notifications or focus the window.
+
+If a combination is occupied, choose another. A failed first registration
+leaves the switch off. If a previously saved key is unavailable on launch,
+use **Retry registration**, change the combination or disable it. During a
+change, the previous key remains usable until the replacement registers and
+saves. A failed save releases the candidate and keeps the previous settings.
+Check storage, then use **Reload saved settings**. If disabling cannot be
+saved, quit VoxType to release the key and retry after fixing storage.
+**Restore default shortcut** changes only the combination.
+
+### How registration works
+
+- `src/core/shortcuts.js` defines the only permitted Electron accelerators
+  and the toggle configuration. There is no arbitrary keyboard capture.
+- After Electron is ready, main injects `globalShortcut` into
+  `desktop/shortcuts/manager.cjs`. The preferences service serializes
+  registration and saves with reload and reset. Disable, successful reset,
+  temporary use and quit cancel the preview and release owned bindings.
+- `window.voxtype.shortcuts` offers `getStatus`, `enable`, `disable`,
+  `update`, `stop`, `enterTemporary` and a removable `subscribe` callback.
+  Main checks the sender, main frame and local URL, accepts only named
+  operations and bounds inputs to one allowlisted string (32 bytes maximum)
+  or a positive safe integer session ID where required. Status revisions
+  prevent stale replies from overwriting newer events after a change.
+- `src/core/preview.js` ignores repeated activations until a 600 ms quiet
+  period. This mitigates auto-repeat. Electron provides no key-release
+  signal here, so slow repeats can still look like separate presses.
+  Push-to-talk needs a future feasibility review. Connecting shortcuts to
+  audio will require a separate opt-in.
+
+## Microphone test
+
+Open **Settings → Microphone**. Choose **Refresh inputs** to list devices
+without opening a stream. Labels or specific devices may be hidden before
+access. Use **Default microphone** or select an available input. Selection
+lasts for this Settings view. VoxType stores no device names, IDs or
+microphone permissions in preferences.
+
+**Start audio test** requests audio only. The dialog shows the microphone
+state, elapsed time, a live meter and the existing voice orb. **Stop**
+releases the input and checks the audio. **Cancel**, Escape in the dialog,
+leaving Settings, hiding, minimizing or closing the window discard the test.
+The warning appears at 80 seconds and capture stops by 90 seconds under
+normal scheduling. The sample buffer has an independent hard limit.
+
+### Permissions and privacy
+
+- Launch, onboarding, navigation, selecting an input and shortcut previews
+  never request a stream. Testing requires a trusted button click and
+  recent activation in the focused, visible document.
+- The preload exposes only `begin`, `acquired`, `end` and `onInterrupt` for
+  the microphone. Main validates the sender, main frame, exact local URL
+  and window state. It opens a 10-second audio-only permission window for
+  the test. Acquisition, interruption or cancellation closes it early.
+  Main denies video, mixed media, display capture and unrelated permissions.
+  A preview and a microphone test exclude each other.
+- If access fails, check the selected input and desktop microphone
+  permission before retrying manually. The app never retries on its own.
+  A device change ends the test conservatively, even if the changed device
+  is unrelated. Refresh inputs and start a new test.
+- A late stream is stopped immediately after cancellation. Pending requests
+  block overlapping calls. Cleanup stops tracks, disconnects nodes, removes
+  listeners, cancels timers and animation frames, closes the message port
+  and dedicated AudioContext, and releases the audio buffer.
+
+### Audio pipeline
+
+The renderer requests `getUserMedia` with `video: false` and an exact device
+ID for a specific choice. A MediaStream source feeds an analyser and a
+local zero-output AudioWorklet. There is no connection to speakers.
+The analyser supplies smoothed RMS levels at about 15 visual updates per
+second. Reduced motion disables the level-driven orb movement.
+
+The worklet uses its actual Web Audio sample rate. The browser can convert
+the hardware rate before the worklet receives samples. The processor mixes
+channels to mono and uses a streaming windowed-sinc low-pass filter with
+integer phase accumulation for rate conversion. Its only recording buffer
+holds up to 1,440,000 Float32 samples at 16 kHz (5,760,000 bytes, 90 seconds).
+Filter coefficients and sample history have fixed bounds. Audio arrives in
+small blocks with no growing message queue of PCM.
+
+Stop validates the in-memory signal. Clips under 300 ms are too short.
+Three 20 ms windows above the default 0.01 RMS threshold count as audible
+energy. Background noise can pass and quiet speech can fail. Peak clipping
+and invalid samples have separate feedback. This measures signal energy
+only. The processor clears the buffer after validation and returns only
+an outcome, sample count and clipping flag. Cancellation skips validation.
+VoxType provides no playback, audio files, audio history, audio logs or
+uploads. Future local Whisper integration can use this PCM format before
+discard. No model or recognizer is included.
+
+## First launch and preferences
+
+Welcome → Languages → Writing mode → Summary. Each selection and step change
+is saved locally. Closing during setup resumes the last saved step. Only a
+successful save after **Continue to VoxType** marks setup complete. Later
+launches open Home. Onboarding points to the optional microphone test in
+Settings. Speech models remain unavailable. Writing examples and the
+widget remain previews.
+
+In Settings, **Run onboarding again** restarts the steps with your existing
+choices. **Review setup** on Home does the same. **Reset preferences** requires
+confirmation, restores the defaults below and reopens Welcome. It changes only
+preferences. Dictionary entries remain in memory until reload or exit.
+
+### Development storage
+
+The project-relative file is `.voxtype-data/preferences.json`. An absent file
+uses defaults in memory until the first change. The path comes from the main
+process module location, independent of the terminal's working directory.
+The directory is ignored by Git. The Episode 09 review retained this adapter.
+Packaged startup is blocked pending a separate writable per-user location
+and migration tests. Existing data stays in place. SQLite is deferred.
+
+```json
+{
+  "schemaVersion": 2,
+  "shortcuts": { "enabled": false, "activation": "Control+Shift+Space", "mode": "toggle" },
+  "onboarding": { "completed": false, "currentStep": 0 },
+  "appearance": { "theme": "system", "sidebarCollapsed": false },
+  "language": { "input": "auto", "output": "preserve" },
+  "writing": { "mode": "natural" },
+  "privacy": { "historyEnabled": false, "audioRetention": false }
+}
+```
+
+`desktop/preferences/` separates defaults, validation, a replaceable JSON
+adapter, serialized service operations and IPC. The adapter rejects linked
+directories, junctions, linked files and unexpected file types. It limits
+reads to 8 KiB. Each real change writes an exclusive sibling
+`preferences.pending`, flushes it, checks the original snapshot and renames
+the staging file into place. Valid version 1 files gain disabled shortcut
+defaults in memory. The next real preference change writes version 2.
+Earlier builds may reject version 2. Back up before downgrading.
+Invalid or future files are preserved. Runtime registration and preview
+state are never written to disk.
+
+**Privacy.** Preferences are plain text. Anyone with access to this project
+directory can read or change them. Instances using the same checkout share
+the file, including the saved opt-in. Keep the directory private and avoid
+using another person's checkout or preferences.
+The schema excludes audio, transcripts, credentials and dictionary entries.
+History and audio retention are locked off. No account is required.
+
+### Recovery
+
+- If a save fails, the previous saved state remains authoritative. Retry after
+  resolving the problem. Reload settings if another window changed the file.
+- For invalid JSON, invalid values or a newer schema, the file is preserved.
+  Close VoxType and keep a copy. Restore a compatible version or rename
+  `preferences.json` within the data folder to start with defaults. A newer
+  file may need a newer compatible app.
+- If a pending save persists, first close **all** VoxType windows. Rename
+  `preferences.pending` to a unique backup name inside the folder before
+  restarting. VoxType never promotes interrupted data automatically.
+- If the folder is unavailable or unsafe, check its access and ensure the
+  directory and file are regular local entries. **Open temporarily** permits
+  browsing and in-memory selections without completing or resetting setup.
+  Temporary mode suspends shortcuts and blocks changes to their configuration.
+  Reloading saved settings discards temporary choices.
+
+## Verification
+
+Run these checks from the project root with dependencies already available.
+
+```bat
+npm test
+npm run build
+node scripts/validate-build.cjs
+```
+
+Episode 11 passed 105/105 tests, including the previous 67 cases. Vite built
+50 modules and the static validator passed. It checks local JS and CSS
+references, the worklet URL and processor, Electron entry files, unexpected output and common private-data
+markers. A failure exits nonzero. See the [limits of static validation](docs/RELEASE.md#local-verification).
+The build produces renderer files only. Live Windows checks remain pending.
+
+Tests create isolated `.voxtype-test-*`
+directories directly inside the project and clean up their own fixtures.
+The IPC tests use controlled sender objects and run without a GUI. They do
+not verify a live Electron bridge.
+
+After installation and a build, disconnect from the network and run `npm start`.
+
+1. On first launch, use Tab and Enter to get started. Select languages,
+   close the app and relaunch. Confirm Languages resumes with those choices.
+   Pick a mode, use Back and Continue, and confirm the summary and pending
+   features. Finish and reopen to verify Home loads directly.
+2. Open Widget preview. Choose each sample state, then close with Escape.
+   Confirm focus returns and no microphone prompt appears.
+3. Collapse and expand the sidebar. Visit History and follow Privacy settings.
+   Try System, Light and Dark. Confirm sidebar and theme restoration after
+   restart and check reduced motion if already enabled.
+4. Select a writing mode and check Home and Settings reflect it. In AI Models
+   check that all four download buttons are unavailable.
+5. In Dictionary add “use effect” → “useEffect”, search for it, edit, cancel
+   deletion and finally delete it. Confirm an entry left in memory disappears
+   after a restart.
+6. Run onboarding again and confirm choices remain. Cancel a reset and check
+   nothing changed. In a disposable checkout, confirm reset and check Welcome
+   and the defaults return without removing unrelated data.
+7. Repeat the layout check at 900 × 650, 1024 × 768, 1280 × 800, 1440 × 900 and
+   1920 × 1080 where supported. Check keyboard focus, wrapping and scrolling.
+8. In Settings → About, compare the version to `package.json`. Check the
+   logo, Development Alpha badge, local or temporary storage status and
+   unavailable dictation in both themes. Verify the live preferences bridge.
+
+### Manual Windows shortcut checks
+
+Automated tests use fake registrations and clocks. The following checks
+require a user who chooses to enable the shortcut in a disposable checkout.
+
+1. Verify the initial switch is off and selecting a key leaves it off.
+   Check the explanatory text, Tab order and light and dark themes.
+2. Enable it. Confirm Active and the selected combination on Home. Keep
+   VoxType visible beside another app, focus that app and press the shortcut.
+   Verify focus stays there, the visual changes and the microphone stays off.
+3. Press again after a pause to stop. Try Stop preview, in-app Escape,
+   rapid repeats, a held key and the 30-second timeout. Check sleep/resume.
+4. Switch combinations and restore the default. Check the old key is
+   released. If a combination is already busy, confirm the conflict leaves
+   the previous key usable. Retry after it becomes free.
+5. Restart with an enabled preference. Check registration or clear recovery
+   if the saved key is now occupied. Reload the renderer during a preview
+   and verify a single press still produces one transition.
+6. Disable during a preview. Independently check confirmed reset and quit.
+   Verify each releases the key and no preview remains. Check that temporary
+   mode prevents registration and changes without overwriting saved choices.
+
+### Manual Windows microphone checks
+
+These checks require a willing user and an input device. Test offline with
+disposable signals. Automated tests never launch Electron or open a device.
+
+1. Launch and visit onboarding, Home and Settings. Check Windows shows no
+   microphone use. Refresh inputs and confirm no capture begins.
+2. Start a test explicitly. If permission is denied, verify useful guidance
+   and no automatic retry. Check Cancel while permission is pending.
+3. Test the default and a named input. Verify the meter, orb, timer and
+   active text. Check keyboard navigation, both themes, reduced motion
+   and absence of speaker monitoring.
+4. Try a short sound, silence and normal input. Stop and check the result,
+   microphone-off label and Windows microphone indicator. Verify no
+   playback, transcript or stored audio.
+5. Repeat with Cancel, Escape, minimize, close, input removal and a default
+   device change. Confirm release and no automatic restart or device switch.
+6. Check the 80-second warning and 90-second stop. Try the preview shortcut
+   during a test and try starting during a preview. Neither should overlap.
+   Restart VoxType and verify the microphone remains off.
+
+See [product requirements](PRD.md), [coding contract](PRD_PROMPT.md) and
+[episode plan and progress](EPISODES.md).

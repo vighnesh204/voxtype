@@ -1,0 +1,59 @@
+:root {
+  color-scheme: light dark;
+  background-color: light-dark(#fff, #212121);
+  --font: "Segoe UI", system-ui, sans-serif;
+  --label: .75rem;
+  --small: 0.8125rem;
+  --body: 0.875rem;
+  --reading: .9375rem;
+  --lead: 1rem;
+  --section: 1.125rem;
+  --heading: clamp(1.625rem, 2.5vw, 1.875rem);
+  --medium: 500;
+  --bold: 600;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s10: 40px;
+  --s12: 48px;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --pill: 999px;
+  --sidebar: 228px;
+  --rail: 68px;
+  --content: 920px;
+  --gutter: clamp(24px, 3.5vw, 64px);
+  --fast: 140ms;
+  --normal: 180ms;
+  --sidebar-motion: 200ms;
+  --breath: 7s;
+  --ease: cubic-bezier(.2, .7, .3, 1);
+  --shadow: 0 1px 2px #0000000a;
+  --dialog-shadow: 0 16px 68px #0002, 0 4px 12px #0001;
+  --widget-shadow: 0 10px 24px #00151124, 0 2px 5px #00151116;
+}
+
+.shell {
+  color-scheme: light dark;
+  --canvas: light-dark(#fff, #212121);
+  --sidebar-bg: light-dark(#f7f7f8, #171717);
+  --surface: light-dark(#f1f2f3, #2f2f2f);
+  --ink: light-dark(#171717, #ececec);
+  --secondary: light-dark(#595d60, #b6b9bb);
+  --line: light-dark(#e8e8e8, #383838);
+  --outline: light-dark(#d7d9da, #535353);
+  --accent: light-dark(#0d9488, #2dd4bf);
+  --accent-ink: light-dark(#08766d, #5eead4);
+  --tint: light-dark(#e1f3ef, #163b36);
+  --danger: light-dark(#ae302b, #ff9f98);
+  --hover: light-dark(#0000000d, #ffffff0e);
+  --graphite: #252729;
+}
+
+.shell[data-theme="light"] { color-scheme: light; }
+.shell[data-theme="dark"] { color-scheme: dark; }

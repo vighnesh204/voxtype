@@ -1,0 +1,100 @@
+const path = require('node:path')
+const { pathToFileURL } = require('node:url')
+const { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme, session } = require('electron')
+const { createShortcutManager } = require('./shortcuts/manager.cjs')
+const { installMicrophone } = require('./microphone.cjs')
+const { registerShortcuts, sendStatus } = require('./shortcuts/ipc.cjs')
+const { parsePreferences } = require('./preferences/schema.cjs')
+const { desktopConfig } = require('./config.cjs')
+const { createJsonStorage } = require('./preferences/storage.cjs')
+const { createPreferencesService } = require('./preferences/service.cjs')
+const { registerPreferences } = require('./preferences/ipc.cjs')
+
+const entry = path.join(__dirname, '..', 'dist', 'index.html')
+const entryURL = pathToFileURL(entry).href
+const assetsURL = new URL('./assets/', entryURL).href
+
+function restrictSession(localSession) {
+  localSession.setPermissionCheckHandler(() => false)
+  localSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false))
+  localSession.on('will-download', event => event.preventDefault())
+  localSession.webRequest.onBeforeRequest(({ url, resourceType }, respond) => {
+    const page = resourceType === 'mainFrame' && url === entryURL
+    const asset = ['script', 'stylesheet'].includes(resourceType) && url.startsWith(assetsURL)
+    const worklet = resourceType === 'other' && url.startsWith(assetsURL) &&
+      /^capture\.worklet-[\w-]+\.js$/.test(url.slice(assetsURL.length))
+    respond({ cancel: !page && !asset && !worklet })
+  })
+}
+
+async function openWindow() {
+  const config = desktopConfig(app.isPackaged)
+  if (config.storage !== 'project') {
+    console.error('Packaged preference storage is not configured for this development build.')
+    app.exit(1)
+    return
+  }
+  const storage = createJsonStorage()
+  restrictSession(session.defaultSession)
+  // Set the native frame and initial canvas before the renderer can paint.
+  const initial = await storage.read().then(parsePreferences).catch(() => null)
+  nativeTheme.themeSource = initial?.appearance.theme ?? 'system'
+  const window = new BrowserWindow({
+    ...config.window,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#212121' : '#ffffff',
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      webviewTag: false,
+    },
+  })
+
+  window.removeMenu()
+  const contents = window.webContents
+  const microphone = installMicrophone({
+    ipcMain, session: session.defaultSession, window, entryURL,
+    previewActive: () => Boolean(shortcuts.status().previewId),
+  })
+  const shortcuts = createShortcutManager({
+    adapter: globalShortcut,
+    canPreview: () => !microphone.busy(),
+    isReady: () => app.isReady(),
+    notify: status => sendStatus(contents, entryURL, status),
+  })
+  const preferences = createPreferencesService(storage, shortcuts)
+  const removeShortcuts = registerShortcuts(ipcMain, contents, entryURL, preferences, shortcuts)
+  app.once('will-quit', shortcuts.shutdown)
+  app.once('window-all-closed', async () => {
+    removeShortcuts()
+    shortcuts.shutdown()
+    await preferences.drained()
+    app.quit()
+  })
+  registerPreferences(ipcMain, contents, entryURL, preferences)
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.on('will-navigate', event => event.preventDefault())
+  contents.on('will-frame-navigate', event => event.preventDefault())
+  contents.on('will-redirect', event => event.preventDefault())
+
+  // Mirror only the local page's two explicit palettes. Removing the theme
+  // color restores the system preference without changing Windows settings.
+  contents.on('did-change-theme-color', (_event, color) => {
+    if (contents.getURL() !== entryURL) return
+    if (color === '#212121') nativeTheme.themeSource = 'dark'
+    else if (color?.toLowerCase() === '#ffffff') nativeTheme.themeSource = 'light'
+    else if (color === null) nativeTheme.themeSource = 'system'
+  })
+
+  await window.loadFile(entry)
+  window.show()
+}
+
+app.whenReady().then(openWindow).catch(() => {
+  console.error('Could not open VoxType. Run npm run build and try again.')
+  app.exit(1)
+})
+
