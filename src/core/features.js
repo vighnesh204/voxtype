@@ -23,6 +23,7 @@ export const features = Object.freeze({
   projectScanning: planned,
   writingExamples: preview,
   formatting: available,
+  developerFormatting: available,
   formattingPlayground: available,
   shortcuts: available,
   sessionActivation: available,

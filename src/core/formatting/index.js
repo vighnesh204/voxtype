@@ -1,6 +1,8 @@
 import { createMatcher } from '../matcher.js'
 import { fieldError, maxEntries } from '../vocabulary.js'
-import { resolveRules } from './config.js'
+import { resolveDeveloper, resolveRules } from './config.js'
+import { parseDeveloper } from './developer/parser.js'
+import { applyVocabulary } from './developer/vocabulary.js'
 import { splitLines, substitute, tokenize } from './spans.js'
 import { whitespace, removeFillers, removeRepetition, capitalize, punctuation } from './rules.js'
 
@@ -67,21 +69,25 @@ export function createFormatter(entries = []) {
       if (typeof input !== 'string' || input.length > maxInput || !input.isWellFormed() ||
           /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(input)) return fallback('Enter valid text up to 4,000 characters.')
       if (!options || Object.getPrototypeOf(options) !== Object.prototype ||
-          Object.keys(options).some(key => !['mode', 'rules'].includes(key))) return fallback('Invalid formatting options.')
+          Object.keys(options).some(key => !['mode', 'rules', 'developer'].includes(key))) return fallback('Invalid formatting options.')
       mode = options.mode === undefined ? 'natural' : options.mode
       if (mode === 'professional') return fallback('Professional rewriting requires a verified local model.')
       const rules = resolveRules(mode, options.rules)
+      const developer = mode === 'developer' && resolveDeveloper(options.developer)
+      if (developer === null) return fallback('Invalid Developer preferences. Original retained.')
       if (!rules) return fallback('Invalid formatting preferences. Original retained.')
       if (!input.trim()) return result(input, mode, input)
       const warnings = rules.dictionary && !matcher ? ['Dictionary unavailable. Skipped dictionary corrections.'] : []
       const output = []
       let offset = 0
-      for (const { text, opaque } of splitLines(input)) {
+      for (const { text, opaque } of splitLines(input, Boolean(developer))) {
         if (opaque) {
           output.push({ start: offset, text, value: text, kind: 'protected' })
         } else {
-          let parts = tokenize(text, offset)
+          let parts = tokenize(text, offset, Boolean(developer))
+          if (developer) parts = parseDeveloper(parts, developer)
           if (rules.dictionary && matcher && targets.size) parts = substitute(parts, matcher, targets)
+          if (developer) parts = applyVocabulary(parts, developer)
           for (const p of parts) if (p.kind === 'replacement') p.approved = p.value
           if (rules.whitespace) whitespace(parts)
           if (rules.fillers) removeFillers(parts)

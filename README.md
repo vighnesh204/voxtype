@@ -275,7 +275,8 @@ and migration tests. Existing data stays in place. SQLite is deferred.
 
 ```json
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
+  "developer": { "terminology": true, "naming": true, "properties": true, "routes": true, "status": true },
   "formatting": { "dictionary": true, "whitespace": true, "fillers": true, "repetition": true, "capitalization": true, "punctuation": true },
   "shortcuts": { "enabled": false, "activation": "Control+Shift+Space", "mode": "toggle", "behavior": "preview" },
   "onboarding": { "completed": false, "currentStep": 0 },
@@ -294,8 +295,9 @@ reads to 8 KiB. Each real change writes an exclusive sibling
 the staging file into place. Valid version 1 files gain disabled shortcut
 defaults in memory. Version 2 keeps its registration choice and gains
 preview-only behavior. Versions 1–3 gain six formatting choices in memory.
-Version 3 preserves its existing shortcut behavior. The next real preference
-change writes version 4. Earlier builds may reject version 4. Back up before downgrading.
+Version 3 preserves its existing shortcut behavior. Versions 1–4 gain the five
+Developer switches in memory. The next real preference change writes version 5.
+Earlier builds may reject version 5. Back up before downgrading.
 Invalid or future files are preserved. Runtime registration and preview
 state are never written to disk.
 
@@ -419,7 +421,7 @@ validated preferences bridge. All default on, subject to these restrictions.
 | --- | --- |
 | Natural (default) | Enabled dictionary and ordinary space cleanup only |
 | Clean | All enabled rules |
-| Developer | Enabled dictionary only, preserving whitespace and command syntax |
+| Developer | Enabled personal dictionary and selected Developer rules, preserving ordinary whitespace |
 | Professional | Model required, original returned with a warning |
 
 ### API and processing order
@@ -484,8 +486,8 @@ a multiword replacement can match on a later independent call. Always format
 from the original when comparing modes. There is no universal idempotency
 guarantee. A future speech pipeline can pass one finalized transcript and a
 session snapshot to this API. Inference and speech integration remain disabled
-pending verification in deferred Episodes 13C and 14. Advanced Developer
-formatting remains future work. Professional AI rewriting is unavailable.
+pending verification in deferred Episodes 13C and 14. Professional AI rewriting
+is unavailable.
 
 ### Manual formatting checks
 
@@ -497,6 +499,93 @@ Check Professional is blocked. Disable filler removal, restart and verify the
 setting persists while the sample disappears. Check keyboard access, narrow
 layouts and both themes. Keep recording and global shortcuts off.
 
+## Advanced Developer mode
+
+Open **Writing Modes → Try your formatting → Developer**. Choose an example
+or type a phrase, then press **Format text**. Expand **Developer commands**
+for syntax. These are inert text transformations. No program, command, URL
+or request is executed. No real environment variables are read.
+
+**Settings → Developer formatting** independently controls technical vocabulary,
+naming, property access, routes and HTTP status. All five default on in Developer
+only. The personal dictionary switch remains under **Formatting**. For the core
+API pass `{ mode: 'developer', developer: { routes: false } }` to disable routes,
+for example. Partial options use the defaults above.
+
+### Naming and boundaries
+
+| Spoken input | Output |
+| --- | --- |
+| camel case get user by id | getUserById |
+| pascal case user profile | UserProfile |
+| snake case user name | user_name |
+| kebab case user profile | user-profile |
+| constant case api base url | API_BASE_URL |
+
+Within prose close the request with **end identifier**, as in “create a function
+called camel case get user by id end identifier and return the user”. A standalone
+request at a line start or after recognized punctuation can end at punctuation
+or line end. Implicit names accept up to five parts, explicit names up to eight.
+Words use 1–32 ASCII letters. Acronyms become ordinary lowercase words before
+style-specific casing. Later numeric parts allow 1–6 digits. Leading digits,
+recognized existing identifiers, unsupported symbols, non-ASCII name parts,
+common conversational connectors and selected reserved words cause conservative
+fallback. Unicode surrounding prose stays intact. Kebab names are labels and
+package-style spellings, unsuitable as JavaScript variable names.
+
+### Precedence and vocabulary
+
+1. The shared tokenizer isolates recognized code, quotes, file paths, addresses,
+   routes, sensitive numbers and negations. The Developer branch recognizes
+   spoken terms like “git hub” and “node js” before applying command exclusions.
+2. `src/core/formatting/developer/parser.js` reads explicit naming, route and
+   HTTP requests using bounded lookahead. Disabled or malformed requests stay
+   verbatim. An ambiguous request can suppress later matches up to punctuation.
+3. The enabled Episode 15 personal dictionary takes priority on the remaining
+   text, including overlaps with longer built-ins. Each index uses the longest
+   eligible phrase at the current position.
+4. `developer/vocabulary.js` uses the same Trie implementation for 24 curated
+   phrases, then eight property expressions. Examples include useState,
+   useEffect, React DOM, react-router-dom, JavaScript, TypeScript, async/await,
+   Node.js, Express.js, MongoDB, Mongoose, REST API, JWT, GitHub and VS Code.
+   “json web token” wins over “json”. Property phrases use spoken “dot” and
+   map only to console.log, process.env.PORT, request.body, request.params,
+   response.status, validator.isEmail, Object.keys and Array.isArray.
+5. All replacements are frozen for the current call and checked by the shared
+   assembler. Original and formatted UTF-16 ranges drive React highlights.
+
+Start a route with **api slash** and use **slash** between up to eight plain
+ASCII word segments. “api slash auth slash login” becomes `/api/auth/login`.
+Segments are lowercased and subject to the same conservative word exclusions.
+Use **end route** before prose. Otherwise punctuation or line end is required.
+Use **http status** followed by three spoken English digits or one three-digit
+number from 100 through 599. “http status four zero four” becomes HTTP 404.
+No status meaning or description is inferred.
+
+### Cost, limitations and manual checks
+
+The two fixed Tries compile once per module and the personal Trie once per
+formatter snapshot. For P total vocabulary characters, T normalized input
+length, L maximum normalized phrase length and R generated text, expected
+indexing is O(P). Bounded trigger parsing is O(T). The constant number of
+Trie passes costs O(T × L + R) under expected constant-time Map access, with
+long shared prefixes causing repeated comparisons. Shared lexical patterns
+can still cost O(T²) on adversarial input. Space is O(P + T + R). The existing
+4,000-unit input and 32,000-unit final output limits apply.
+
+This grammar cannot infer intent, validate arbitrary JavaScript or recognize
+every command. Fence unusual code and use explicit terminators in sentences.
+New independent calls may match earlier output, especially with custom mappings.
+No AI inference or speech integration is active.
+
+In a disposable checkout try each example, inspect highlights and counts,
+and test “maine node js aur express js use karke rest api banayi hai”. Expect
+“maine Node.js aur Express.js use karke REST API banayi hai”. Add a personal
+override for “use effect” and check it wins. Disable routes, restart, verify
+the saved switch and check Natural and Clean remain unchanged. Check keyboard
+navigation, both themes, narrow layouts and Clear without activating shortcuts
+or the microphone.
+
 ## Verification
 
 Run these checks from the project root with dependencies already available.
@@ -507,8 +596,8 @@ npm run build
 node scripts/validate-build.cjs
 ```
 
-Episode 17A passed 239/239 tests, including the previous 188 cases.
-Vite transformed 63 modules. Static validation passed for both HTML entries,
+Episode 19 passed 309/309 tests, including the previous 239 cases.
+Vite transformed 65 modules. Static validation passed for both HTML entries,
 their local JS, module preload and CSS
 references, the worklet URL and processor, Electron entry files, unexpected output and common private-data
 markers. A failure exits nonzero. See the [limits of static validation](docs/RELEASE.md#local-verification).

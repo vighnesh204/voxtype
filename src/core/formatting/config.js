@@ -9,6 +9,21 @@ export const ruleLabels = Object.freeze({
 
 export const defaults = Object.freeze(Object.fromEntries(Object.keys(ruleLabels).map(key => [key, true])))
 
+export const developerLabels = Object.freeze({
+  terminology: 'Built-in technical vocabulary',
+  naming: 'Naming conventions',
+  properties: 'Property access',
+  routes: 'API routes',
+  status: 'HTTP status codes',
+})
+export const developerDefaults = Object.freeze(Object.fromEntries(Object.keys(developerLabels).map(key => [key, true])))
+
+export function resolveDeveloper(options = {}) {
+  if (!options || Object.getPrototypeOf(options) !== Object.prototype ||
+      Object.keys(options).some(key => !Object.hasOwn(developerDefaults, key) || typeof options[key] !== 'boolean')) return null
+  return { ...developerDefaults, ...options }
+}
+
 export function resolveRules(mode, rules = {}) {
   if (!['natural', 'clean', 'developer'].includes(mode) || !rules ||
       Object.getPrototypeOf(rules) !== Object.prototype ||

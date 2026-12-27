@@ -8,7 +8,7 @@ import { appMetadata } from '../../../core/metadata.js'
 import { speechModelStatus } from '../../../core/features.js'
 import { themes } from '../../components/Sidebar.jsx'
 import { ModeSelector } from '../writing-modes/WritingModes.jsx'
-import { ruleLabels } from '../../../core/formatting/config.js'
+import { developerLabels, ruleLabels } from '../../../core/formatting/config.js'
 
 function Setting({ title, description, children, id }) {
   return (
@@ -68,12 +68,23 @@ export function Settings({ store, navigate, setupDisabled, shortcuts, mic }) {
       <Setting title="Writing preferences" description="Choose the default mode for the formatting playground.">
         <ModeSelector mode={writing.mode} setMode={value => update('writing', 'mode', value)} />
       </Setting>
-      <Setting title="Formatting" description="Clean uses all selected rules. Natural uses dictionary and whitespace only. Developer uses dictionary only. Protected values are always checked.">
+      <Setting title="Formatting" description="Clean uses all selected rules. Natural uses dictionary and whitespace. Developer uses dictionary and the options below. Protected values are always checked.">
         <div className="format-options">
           {Object.entries(ruleLabels).map(([key, label]) => (
             <label className="shortcut-switch" key={key}>
               <input type="checkbox" checked={preferences.formatting[key]}
                 onChange={event => update('formatting', key, event.target.checked)} />
+              {label}
+            </label>
+          ))}
+        </div>
+      </Setting>
+      <Setting title="Developer formatting" description="Only in Developer mode. Personal vocabulary takes priority over built-in terms.">
+        <div className="format-options">
+          {Object.entries(developerLabels).map(([key, label]) => (
+            <label className="shortcut-switch" key={key}>
+              <input type="checkbox" checked={preferences.developer[key]}
+                onChange={event => update('developer', key, event.target.checked)} />
               {label}
             </label>
           ))}

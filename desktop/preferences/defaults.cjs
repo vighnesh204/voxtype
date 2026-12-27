@@ -1,9 +1,10 @@
 const { defaultShortcut } = require('../../src/core/shortcuts.js')
-const { defaults: formatting } = require('../../src/core/formatting/config.js')
+const { defaults: formatting, developerDefaults } = require('../../src/core/formatting/config.js')
 
 function createDefaults() {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
+    developer: { ...developerDefaults },
     formatting: { ...formatting },
     shortcuts: { ...defaultShortcut },
     onboarding: { completed: false, currentStep: 0 },

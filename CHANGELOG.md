@@ -4,11 +4,17 @@
 
 ### Added
 
+- Episode 19 extends Developer mode with five naming styles, 24 technical
+  phrases, eight property expressions, API routes and HTTP status text.
+  The playground gains examples and collapsible help. Five independent
+  switches use preferences v5 with in-memory migration from v1–v4.
+  Personal vocabulary takes priority over built-ins. Output stays inert.
+
 - Episode 17A adds a manual Writing Modes playground with deterministic
   JavaScript formatting, dictionary matching, protected spans, comparison
   highlights and per-rule counts. Six Settings controls persist in schema v4.
   Valid v1–v3 preferences migrate in memory until the next change.
-  Professional rewriting, advanced developer rules and speech integration
+  Professional rewriting and speech integration
   remain unavailable. No AI runtime was activated.
 
 - Persistent local dictionary with validated atomic saves, category and status

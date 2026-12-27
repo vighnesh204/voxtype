@@ -164,6 +164,7 @@ test('normalized negations cannot be replaced by a vocabulary mapping', () => {
 test('v3 migration keeps existing preferences and defers persistence until update', async () => {
   const old = createDefaults()
   delete old.formatting
+  delete old.developer
   old.schemaVersion = 3
   old.writing.mode = 'clean'
   old.appearance.sidebarCollapsed = true
@@ -176,7 +177,7 @@ test('v3 migration keeps existing preferences and defers persistence until updat
   })
   const migrated = await service.get()
   assert.deepEqual(JSON.parse(saved), old)
-  assert.deepEqual(migrated, { ...old, schemaVersion: 4, formatting: createDefaults().formatting })
+  assert.deepEqual(migrated, { ...createDefaults(), ...old, schemaVersion: 5 })
   await service.update({ section: 'formatting', key: 'fillers', value: false })
   assert.equal((await service.get()).formatting.fillers, false)
   assert.deepEqual(JSON.parse(saved).shortcuts, old.shortcuts)

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createFormatter, maxInput } from '../../../core/formatting/index.js'
-import { ruleLabels } from '../../../core/formatting/config.js'
+import { developerLabels, ruleLabels } from '../../../core/formatting/config.js'
 import { HighlightedText } from '../dictionary/DictionaryPlayground.jsx'
 
 const samples = {
@@ -10,7 +10,20 @@ const samples = {
   Technical: 'please do not deploy v1.2.3 at 5 PM',
 }
 
-export function FormattingPlayground({ mode, rules }) {
+const developerSamples = {
+  camelCase: 'create a function called camel case get user by id end identifier and return the user',
+  PascalCase: 'pascal case user profile',
+  snake_case: 'snake case created at',
+  'kebab-case': 'kebab case user profile settings',
+  CONSTANT_CASE: 'constant case api base url',
+  'React hooks': 'maine use effect mein dependency array update kiya hai',
+  'MERN stack': 'maine node js aur express js use karke rest api banayi hai',
+  'API route': 'check api slash user slash profile end route before release',
+  'Property access': 'update process dot env dot port',
+  'HTTP status': 'the server returned http status four zero four',
+}
+
+export function FormattingPlayground({ mode, rules, developer }) {
   const [selected, select] = useState(mode)
   const [input, setInput] = useState('')
   const [original, setOriginal] = useState(null)
@@ -63,11 +76,29 @@ export function FormattingPlayground({ mode, rules }) {
         </select>
       </div>
       <p>Local rules only. Playground mode and text aren’t saved.</p>
-      <div className="examples">
+      {selected === 'developer' ? <>
+        <label>Developer example
+          <select value="" onChange={event => reset(event.target.value)}>
+            <option value="" disabled>Choose a sample to replace the input</option>
+            {Object.entries(developerSamples).map(([name, text]) => <option key={name} value={text}>{name}</option>)}
+          </select>
+        </label>
+        <details className="developer-help">
+          <summary>Developer commands</summary>
+          <p>These instructions only format text. Nothing runs. Use “end identifier” or “end route” before continuing a sentence.</p>
+          <ul>
+            <li>camel case get user by id → getUserById</li>
+            <li>use effect → useEffect</li>
+            <li>console dot log → console.log</li>
+            <li>api slash user → /api/user</li>
+            <li>http status four zero four → HTTP 404</li>
+          </ul>
+        </details>
+      </> : <div className="examples">
         <small>Samples</small>
         {Object.entries(samples).map(([name, text]) =>
           <button key={name} onClick={() => reset(text)}>{name}</button>)}
-      </div>
+      </div>}
       <label>Text to format
         <textarea value={input} maxLength={maxInput} rows={4} spellCheck={false}
           placeholder="Enter up to 4,000 characters" onChange={event => edit(event.target.value)} />
@@ -76,7 +107,7 @@ export function FormattingPlayground({ mode, rules }) {
         <button className="button primary" disabled={unavailable || !input.trim() || (rules.dictionary && entries === undefined)}
           onClick={() => {
             setOriginal(input)
-            setResult(formatter(input, { mode: selected, rules }))
+            setResult(formatter(input, { mode: selected, rules, developer }))
           }}>Format text</button>
         <button className="button" disabled={!input && original === null} onClick={() => reset('')}>Clear</button>
         {original !== null && <button className="button" onClick={() => reset(original)}>Restore original</button>}
@@ -93,7 +124,7 @@ export function FormattingPlayground({ mode, rules }) {
           </div>
         </div>
         <p role="status">{result.statistics.total} {result.statistics.total === 1 ? 'correction' : 'corrections'}</p>
-        <small>{Object.entries(result.statistics.counts).map(([key, count]) => ruleLabels[key] + ' (' + count + ')').join(' · ')}</small>
+        <small>{Object.entries(result.statistics.counts).map(([key, count]) => (ruleLabels[key] ?? developerLabels[key]) + ' (' + count + ')').join(' · ')}</small>
         {result.warnings.map(message => <p role="alert" key={message}>{message}</p>)}
       </>}
     </section>

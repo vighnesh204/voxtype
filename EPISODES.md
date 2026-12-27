@@ -204,8 +204,16 @@ VT-05 and VT-07 use the existing dictionary Trie in a manual Writing Modes
 playground. Natural, Clean and Developer restrict six saved rules differently.
 See the [formatting guide](README.md#rule-based-formatting) for processing order,
 protected spans, validation, complexity, limitations and manual verification.
-Professional requires a model. Advanced developer formatting stays deferred.
+Professional requires a model. Episode 19 extends Developer formatting.
 Episodes 13C and 14 still await AI runtime verification.
+
+## Episode 19 — Advanced Developer mode
+
+VT-05 and VT-07 extend the existing formatter with bounded explicit naming,
+route and HTTP requests, a technical vocabulary and allowlisted property
+expressions. See the [Developer guide](README.md#advanced-developer-mode) for
+syntax, priority, schema v5 preferences, costs, limits and manual checks.
+All output is plain text. AI inference remains disabled.
 
 ## Progress log
 
@@ -226,4 +234,5 @@ Episodes 13C and 14 still await AI runtime verification.
 | 13B Part 2 | Documentation review complete · Candidate C, neither artifact approved | [Updated safety review](docs/WHISPER_SETUP.md) identifies the later model-loader fix, guarded plain stdout path, unresolved Windows DLL inventory and WASM memory configuration. Architecture GO, download HOLD, execution NO-GO, production NO-GO. No resource downloads, tests, builds or inference. | Keep the adapter disabled. Seek a patched, publisher-documented CPU package and review its exact source and manifest before reconsidering acquisition. |
 | 15 | Implemented · Windows UI verification pending | 188/188 tests passed including 23 new cases. Production build transformed 58 modules. Static validation passed. Isolated fixtures covered reload, conflicts, interrupted writes and reset isolation. React escaped highlighted markup in a local rendering check. | Check dialog focus, themes, filtering, restart persistence and recovery in a disposable checkout. Keep inference disabled. |
 | 17A | Implemented · Windows UI verification pending | 239/239 tests passed including 51 new cases. Production build transformed 63 modules and static validation passed. Synthetic tests cover old preferences, safety fallback, Unicode, mode restrictions and original/output ranges. | Verify Settings persistence, keyboard use, highlights, Restore original and both themes in a disposable checkout. Keep inference disabled. |
+| 19 | Implemented · Windows UI checks pending | 309/309 tests passed including 70 new cases. Vite built 65 modules and static validation passed. Synthetic cases covered identifiers, MERN, precedence, protected text, modes, ranges and v4 migration. | Verify sample selection, keyboard navigation, themes and settings persistence in a disposable checkout. Keep inference disabled. |
 

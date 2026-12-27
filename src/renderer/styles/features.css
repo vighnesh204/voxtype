@@ -78,6 +78,9 @@
 .format-playground .examples { align-items: center; }
 .format-playground .examples button { background: var(--canvas); color: var(--accent-ink); }
 .format-playground textarea { width: 100%; }
+.format-playground select { min-width: 0; max-width: 100%; }
+.developer-help p, .developer-help ul { margin-top: var(--s2); }
+.developer-help li { padding-block: var(--s1); overflow-wrap: anywhere; }
 .format-comparison {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));

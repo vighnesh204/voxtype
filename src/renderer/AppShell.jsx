@@ -64,7 +64,7 @@ export function AppShell() {
         shortcuts={shortcuts} navigate={setPage} recording={recording} />
       case 'history': return <History navigate={setPage} />
       case 'dictionary': return <Dictionary />
-      case 'modes': return <WritingModes mode={mode} setMode={setMode} rules={preferences.formatting} />
+      case 'modes': return <WritingModes mode={mode} setMode={setMode} rules={preferences.formatting} developer={preferences.developer} />
       case 'models': return <Models />
       case 'settings': return (
         <Settings store={store} navigate={setPage} setupDisabled={setupDisabled} shortcuts={shortcuts} mic={mic} />

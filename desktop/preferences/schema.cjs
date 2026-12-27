@@ -9,6 +9,7 @@ class PreferenceError extends Error {
 }
 
 const editable = {
+  developer: Object.fromEntries(Object.keys(createDefaults().developer).map(key => [key, [true, false]])),
   formatting: Object.fromEntries(Object.keys(createDefaults().formatting).map(key => [key, [true, false]])),
   appearance: { theme: ['system', 'light', 'dark'], sidebarCollapsed: [true, false] },
   language: {
@@ -56,6 +57,9 @@ function parsePreferences(text) {
   if (text === null) return createDefaults()
   try {
     let saved = JSON.parse(text)
+    if ([1, 2, 3, 4].includes(saved?.schemaVersion) && Object.hasOwn(saved, 'developer')) {
+      throw new PreferenceError('invalid')
+    }
     if ([1, 2, 3].includes(saved?.schemaVersion) && Object.hasOwn(saved, 'formatting')) {
       throw new PreferenceError('invalid')
     }
@@ -68,6 +72,9 @@ function parsePreferences(text) {
     }
     if (saved?.schemaVersion === 3) {
       saved = { ...saved, schemaVersion: 4, formatting: createDefaults().formatting }
+    }
+    if (saved?.schemaVersion === 4) {
+      saved = { ...saved, schemaVersion: 5, developer: createDefaults().developer }
     }
     return validatePreferences(saved)
   } catch (error) {

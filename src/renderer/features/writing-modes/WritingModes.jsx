@@ -25,7 +25,7 @@ const modes = {
   },
   developer: {
     name: 'Developer',
-    description: 'Use approved spellings for technical terms.',
+    description: 'Format names, technical terms, routes and status codes.',
     input: 'Maine use effect fix kiya hai, deploy mat karna.',
     output: <>Maine <code>useEffect</code> fix kiya hai, deploy mat karna.</>,
   },
@@ -67,12 +67,12 @@ export function ModeChoices({ mode, setMode }) {
   )
 }
 
-export function WritingModes({ mode, setMode, rules }) {
+export function WritingModes({ mode, setMode, rules, developer }) {
   return (
     <div className="page">
       <PageHeader title="Writing Modes" description="Choose your default style. The examples below are prewritten." />
       <ModeChoices mode={mode} setMode={setMode} />
-      <FormattingPlayground mode={mode} rules={rules} />
+      <FormattingPlayground mode={mode} rules={rules} developer={developer} />
     </div>
   )
 }
