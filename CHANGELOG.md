@@ -4,6 +4,13 @@
 
 ### Added
 
+- Episode 17A adds a manual Writing Modes playground with deterministic
+  JavaScript formatting, dictionary matching, protected spans, comparison
+  highlights and per-rule counts. Six Settings controls persist in schema v4.
+  Valid v1–v3 preferences migrate in memory until the next change.
+  Professional rewriting, advanced developer rules and speech integration
+  remain unavailable. No AI runtime was activated.
+
 - Persistent local dictionary with validated atomic saves, category and status
   filters, editing, disable controls, confirmed deletion and recovery messages.
 - Unicode-aware longest phrase matching and an in-memory text playground with

@@ -34,7 +34,7 @@ export function createMatcher(entries) {
     branch.set(null, entry)
   }
 
-  return function transform(input) {
+  return function transform(input, { includeIdentical = false } = {}) {
     const parts = root.size ? tokens(input) : []
     const changes = []
     let cursor = 0
@@ -57,7 +57,7 @@ export function createMatcher(entries) {
       text += input.slice(cursor, start)
       const outputStart = text.length
       text += entry.replacement
-      if (input.slice(start, end) !== entry.replacement) {
+      if (includeIdentical || input.slice(start, end) !== entry.replacement) {
         changes.push({ id: entry.id, start, end, outputStart, outputEnd: text.length })
       }
       cursor = end

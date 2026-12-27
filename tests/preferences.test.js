@@ -36,7 +36,8 @@ async function fixture(t) {
 test('defaults are private, independent and incomplete', () => {
   const defaults = createDefaults()
   assert.deepEqual(defaults, {
-    schemaVersion: 3,
+    schemaVersion: 4,
+    formatting: { dictionary: true, whitespace: true, fillers: true, repetition: true, capitalization: true, punctuation: true },
     shortcuts: { enabled: false, activation: 'Control+Shift+Space', mode: 'toggle', behavior: 'preview' },
     onboarding: { completed: false, currentStep: 0 },
     appearance: { theme: 'system', sidebarCollapsed: false },
@@ -48,7 +49,7 @@ test('defaults are private, independent and incomplete', () => {
   assert.equal(createDefaults().language.input, 'auto')
 })
 
-test('v1 migration keeps preferences and waits for a real change before writing v3', async t => {
+test('v1 migration keeps preferences and waits for a real change before writing v4', async t => {
   const { file, service, storage } = await fixture(t)
   const legacy = {
     schemaVersion: 1,
@@ -61,7 +62,7 @@ test('v1 migration keeps preferences and waits for a real change before writing 
   const text = JSON.stringify(legacy)
   await fs.writeFile(file, text)
   const migrated = await service.get()
-  assert.deepEqual(migrated, { ...legacy, schemaVersion: 3, shortcuts: createDefaults().shortcuts })
+  assert.deepEqual(migrated, { ...legacy, schemaVersion: 4, formatting: createDefaults().formatting, shortcuts: createDefaults().shortcuts })
   assert.equal(await storage.read(), text)
   await service.update(theme('light'))
   migrated.appearance.theme = 'light'
@@ -124,7 +125,7 @@ test('invalid updates and invalid full snapshots leave a valid file unchanged', 
 
 for (const [name, text, code] of [
   ['corrupt JSON', '{broken', 'invalid'],
-  ['unsupported version', '{"schemaVersion":4}', 'unsupported'],
+  ['unsupported version', '{"schemaVersion":5}', 'unsupported'],
   ['invalid preference values', JSON.stringify({ ...createDefaults(), writing: { mode: 'other' } }), 'invalid'],
   ['oversize file', ' '.repeat(8193), 'invalid'],
 ]) {

@@ -256,7 +256,8 @@ Welcome → Languages → Writing mode → Summary. Each selection and step chan
 is saved locally. Closing during setup resumes the last saved step. Only a
 successful save after **Continue to VoxType** marks setup complete. Later
 launches open Home. Onboarding points to the optional microphone test in
-Settings. Speech models remain unavailable. Writing examples remain previews.
+Settings. Speech models remain unavailable. Writing mode cards show static
+examples. Try your formatting runs the local rules described below.
 
 In Settings, **Run onboarding again** restarts the steps with your existing
 choices. **Review setup** on Home does the same. **Reset preferences** requires
@@ -274,7 +275,8 @@ and migration tests. Existing data stays in place. SQLite is deferred.
 
 ```json
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
+  "formatting": { "dictionary": true, "whitespace": true, "fillers": true, "repetition": true, "capitalization": true, "punctuation": true },
   "shortcuts": { "enabled": false, "activation": "Control+Shift+Space", "mode": "toggle", "behavior": "preview" },
   "onboarding": { "completed": false, "currentStep": 0 },
   "appearance": { "theme": "system", "sidebarCollapsed": false },
@@ -291,8 +293,9 @@ reads to 8 KiB. Each real change writes an exclusive sibling
 `preferences.pending`, flushes it, checks the original snapshot and renames
 the staging file into place. Valid version 1 files gain disabled shortcut
 defaults in memory. Version 2 keeps its registration choice and gains
-preview-only behavior. The next real preference change writes version 3.
-Earlier builds may reject version 3. Back up before downgrading.
+preview-only behavior. Versions 1–3 gain six formatting choices in memory.
+Version 3 preserves its existing shortcut behavior. The next real preference
+change writes version 4. Earlier builds may reject version 4. Back up before downgrading.
 Invalid or future files are preserved. Runtime registration and preview
 state are never written to disk.
 
@@ -383,7 +386,7 @@ costs O(T × L + R) in the worst overlap case when long prefixes repeatedly
 fail near the end. Short prefixes usually stop early. Total space is O(P + T + R).
 The pure `createMatcher(entries)(input)` result contains `text` and `changes`
 with entry IDs and half-open original and output ranges for safe text highlights.
-A future formatter can apply it once to a finalized transcript. Automatic
+The formatting playground reuses this index for manual text. Automatic
 correction and project scanning remain pending. Episodes 13C and 14 are
 deferred pending AI runtime compatibility and security verification.
 
@@ -399,6 +402,101 @@ to check persistence. With the app closed and a disposable backup, try malformed
 JSON and a leftover pending file separately. Check recovery without overwriting
 either file and restore the fixture afterward.
 
+## Rule-based formatting
+
+In **Writing Modes → Try your formatting**, choose a local sample or type text,
+select a mode and press **Format text**. The playground compares original and
+formatted text and highlights affected ranges. Removed text appears in the
+original pane. Restore original returns to the last submitted input, including
+after editing it. Clear discards the draft, comparison and restore point.
+Leaving the screen unmounts the playground. Sample text stays in renderer
+memory. The playground mode is temporary and starts from the saved writing mode.
+
+**Settings → Formatting** stores six independent booleans through the existing
+validated preferences bridge. All default on, subject to these restrictions.
+
+| Mode | Active behavior |
+| --- | --- |
+| Natural (default) | Enabled dictionary and ordinary space cleanup only |
+| Clean | All enabled rules |
+| Developer | Enabled dictionary only, preserving whitespace and command syntax |
+| Professional | Model required, original returned with a warning |
+
+### API and processing order
+
+`src/core/formatting/index.js` exports `formatText(input, options, entries)`
+for a single call and `createFormatter(entries)` for repeated calls with a
+dictionary snapshot. Entries follow the dictionary schema. Pass an empty array
+for no vocabulary or null for unavailable storage. Options accept a lowercase
+`mode` and partial boolean `rules` using the six keys in the preferences example.
+
+```js
+const format = createFormatter(entries)
+const result = format('um i am working on on a project', {
+  mode: 'clean', rules: { punctuation: true },
+})
+```
+
+1. Check well-formed string input up to 4,000 UTF-16 units and validate options.
+   Preserve empty and whitespace-only strings. Invalid options or invalid input
+   return a warning and the original string, or an empty string for non-text.
+2. Split lines while retaining their separators. Preserve recognized Markdown
+   lists, fences, indented lines, commands and programming expressions. Mark
+   inline code, quotes, URLs, email addresses, paths, identifiers, common
+   abbreviations, numeric values, dates, times, amounts and negations as opaque.
+3. Apply the Episode 15 Trie once to eligible runs. Its Unicode normalization
+   already folds repeated spaces, so matching precedes visible space cleanup.
+   Longest enabled matches win. Preserve dictionary output verbatim. Exact
+   target spellings take priority over conflicting source phrases, so a chain
+   like abc → xyz → final stops at xyz even on another call with xyz.
+   Unavailable storage skips dictionary correction with a warning.
+4. Trim eligible line edges and collapse ordinary space runs. Remove standalone
+   um, uh, umm, uhh and erm before further text in eligible contexts. Drop
+   adjacent accidental repeats only for the, and, is, on, to, i and we.
+5. Capitalize safe initial ASCII letters and standalone English i and common
+   contractions. Correct punctuation spacing and add a final period to eligible
+   prose. Never guess questions or add semantic commas.
+6. Assemble spans in source order, checking original coverage and protected
+   values. Return the original with a warning on failure, loss of all letters
+   and numbers or output exceeding 32,000 UTF-16 units.
+
+Results contain `originalText`, `formattedText`, `mode`, `warnings`,
+`statistics` (total and counts by rule) and `changes`. Each change has a
+rule type and zero-based half-open UTF-16 ranges `start/end` and
+`outputStart/outputEnd`. Insertions and deletions have one empty range.
+React renders slices as text. No HTML evaluation or whole-document diff is used.
+
+### Cost and limits
+
+The playground builds one Trie per loaded snapshot and formats on demand.
+For P dictionary characters, T normalized input length, L maximum normalized
+phrase length and R intermediate plus final output length, indexing takes
+expected O(P) time and space. Matching takes O(T × L + R) with expected
+constant-time Map operations. Fixed rule passes are linear in the spans and
+their text. Pattern recognition may rescan failed candidates, with quadratic
+work possible on adversarial lines. Working space is O(P + T + R). Input
+and vocabulary limits bound work. No hardware benchmark is implied.
+
+These deterministic JavaScript rules cannot infer intent or parse every
+language, shell or Markdown construct. Ambiguous text may be left unchanged.
+Use code fences for unfamiliar commands. A new phrase exposed by cleanup or
+a multiword replacement can match on a later independent call. Always format
+from the original when comparing modes. There is no universal idempotency
+guarantee. A future speech pipeline can pass one finalized transcript and a
+session snapshot to this API. Inference and speech integration remain disabled
+pending verification in deferred Episodes 13C and 14. Advanced Developer
+formatting remains future work. Professional AI rewriting is unavailable.
+
+### Manual formatting checks
+
+In a disposable checkout, save “vox type” → “VoxType” and “react js” → “React.js”.
+In Clean mode format “um i am working on vox type and and react js” and expect
+“I am working on VoxType and React.js.” Compare highlights and counts. Edit
+the input and restore it. Switch to Developer and check a command stays intact.
+Check Professional is blocked. Disable filler removal, restart and verify the
+setting persists while the sample disappears. Check keyboard access, narrow
+layouts and both themes. Keep recording and global shortcuts off.
+
 ## Verification
 
 Run these checks from the project root with dependencies already available.
@@ -409,8 +507,8 @@ npm run build
 node scripts/validate-build.cjs
 ```
 
-Episode 15 passed 188/188 tests, including the previous 165 cases.
-Vite transformed 58 modules. Static validation passed for both HTML entries,
+Episode 17A passed 239/239 tests, including the previous 188 cases.
+Vite transformed 63 modules. Static validation passed for both HTML entries,
 their local JS, module preload and CSS
 references, the worklet URL and processor, Electron entry files, unexpected output and common private-data
 markers. A failure exits nonzero. See the [limits of static validation](docs/RELEASE.md#local-verification).

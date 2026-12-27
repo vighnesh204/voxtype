@@ -1,6 +1,7 @@
 import { Icon } from '../../components/Icon.jsx'
 import { PageHeader } from '../../components/Controls.jsx'
 import { features } from '../../../core/features.js'
+import { FormattingPlayground } from './FormattingPlayground.jsx'
 
 const modes = {
   natural: {
@@ -12,7 +13,7 @@ const modes = {
   clean: {
     name: 'Clean',
     description: 'Remove filler words and repetitions.',
-    input: 'Um, can we, can we meet at four?',
+    input: 'Um, can we we meet at four?',
     output: <><strong>Can we</strong> meet at four?</>,
   },
   professional: {
@@ -66,11 +67,12 @@ export function ModeChoices({ mode, setMode }) {
   )
 }
 
-export function WritingModes({ mode, setMode }) {
+export function WritingModes({ mode, setMode, rules }) {
   return (
     <div className="page">
-      <PageHeader title="Writing Modes" description="Choose a style to preview across VoxType. Examples are prewritten." />
+      <PageHeader title="Writing Modes" description="Choose your default style. The examples below are prewritten." />
       <ModeChoices mode={mode} setMode={setMode} />
+      <FormattingPlayground mode={mode} rules={rules} />
     </div>
   )
 }

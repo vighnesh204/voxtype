@@ -72,6 +72,20 @@
 }
 .word-output { white-space: pre-wrap; max-height: 180px; overflow: auto; user-select: text; margin-block: var(--s2); }
 .word-output mark { background: var(--tint); color: var(--accent-ink); font-weight: var(--bold); }
+.format-options { display: grid; gap: var(--s2); }
+.format-playground { margin-top: var(--s5); padding-block: var(--s4); }
+.format-playground h2 { font-size: var(--lead); }
+.format-playground .examples { align-items: center; }
+.format-playground .examples button { background: var(--canvas); color: var(--accent-ink); }
+.format-playground textarea { width: 100%; }
+.format-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: var(--s4);
+  margin-block: var(--s4);
+}
+.format-comparison > div { min-width: 0; }
+.format-comparison mark { text-decoration: underline; }
 @container (max-width: 540px) {
   .words li { flex-wrap: wrap; }
   .words .word-pair { flex-basis: 100%; min-width: 0; }

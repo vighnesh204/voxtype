@@ -22,6 +22,8 @@ export const features = Object.freeze({
   automaticCorrection: planned,
   projectScanning: planned,
   writingExamples: preview,
+  formatting: available,
+  formattingPlayground: available,
   shortcuts: available,
   sessionActivation: available,
   shortcutRecording: Object.freeze({ implementation: 'implemented', runtime: 'unknown' }),

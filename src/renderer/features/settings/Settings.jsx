@@ -8,6 +8,7 @@ import { appMetadata } from '../../../core/metadata.js'
 import { speechModelStatus } from '../../../core/features.js'
 import { themes } from '../../components/Sidebar.jsx'
 import { ModeSelector } from '../writing-modes/WritingModes.jsx'
+import { ruleLabels } from '../../../core/formatting/config.js'
 
 function Setting({ title, description, children, id }) {
   return (
@@ -64,8 +65,19 @@ export function Settings({ store, navigate, setupDisabled, shortcuts, mic }) {
       </Setting>
       <MicrophoneSettings previewId={shortcuts.previewId} mic={mic} />
       <ShortcutSettings shortcuts={shortcuts} disabled={setupDisabled} temporary={temporary} reload={store.reload} />
-      <Setting title="Writing preferences" description="Preview your default writing mode.">
+      <Setting title="Writing preferences" description="Choose the default mode for the formatting playground.">
         <ModeSelector mode={writing.mode} setMode={value => update('writing', 'mode', value)} />
+      </Setting>
+      <Setting title="Formatting" description="Clean uses all selected rules. Natural uses dictionary and whitespace only. Developer uses dictionary only. Protected values are always checked.">
+        <div className="format-options">
+          {Object.entries(ruleLabels).map(([key, label]) => (
+            <label className="shortcut-switch" key={key}>
+              <input type="checkbox" checked={preferences.formatting[key]}
+                onChange={event => update('formatting', key, event.target.checked)} />
+              {label}
+            </label>
+          ))}
+        </div>
       </Setting>
       <Setting title="AI models" description={speechModelStatus}>
         <button className="button" onClick={() => navigate('models')}>View models <Icon name="arrow" size={16} /></button>
@@ -83,7 +95,7 @@ export function Settings({ store, navigate, setupDisabled, shortcuts, mic }) {
       {confirmReset && (
         <Dialog title="Reset preferences?" onClose={close}>
           <p>Stop any shortcut recording or preview, disable the shortcut and restore its default combination and preview mode. Restore the system theme, expanded sidebar, automatic input, original language output and Natural writing mode. Setup will restart at Welcome.</p>
-          <p>History and audio retention stay off. Dictionary entries, models and other files are untouched.</p>
+          <p>Formatting rules return to defaults. History and audio retention stay off. Dictionary entries, models and other files are untouched.</p>
           <div className="actions">
             <button className="button" onClick={close}>Cancel</button>
             <button className="button danger" disabled={setupDisabled} onClick={() => {

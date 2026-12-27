@@ -97,6 +97,7 @@ async function fixture(behavior = 'preview') {
 test('v2 opt-in migrates to preview only and rejects injected recording behavior', () => {
   const value = createDefaults()
   value.schemaVersion = 2
+  delete value.formatting
   value.shortcuts = { enabled: true, activation: 'Control+Alt+Space', mode: 'toggle' }
   assert.deepEqual(parsePreferences(JSON.stringify(value)).shortcuts, { ...value.shortcuts, behavior: 'preview' })
   value.shortcuts.behavior = 'record'

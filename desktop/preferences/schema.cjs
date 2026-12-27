@@ -9,6 +9,7 @@ class PreferenceError extends Error {
 }
 
 const editable = {
+  formatting: Object.fromEntries(Object.keys(createDefaults().formatting).map(key => [key, [true, false]])),
   appearance: { theme: ['system', 'light', 'dark'], sidebarCollapsed: [true, false] },
   language: {
     input: ['auto', 'english', 'hindi', 'hinglish'],
@@ -54,13 +55,19 @@ function validatePreferences(value) {
 function parsePreferences(text) {
   if (text === null) return createDefaults()
   try {
-    const saved = JSON.parse(text)
+    let saved = JSON.parse(text)
+    if ([1, 2, 3].includes(saved?.schemaVersion) && Object.hasOwn(saved, 'formatting')) {
+      throw new PreferenceError('invalid')
+    }
     // Upgrade only the exact legacy shape. Never accept an opt-in from v1.
     if (saved?.schemaVersion === 1 && !Object.hasOwn(saved, 'shortcuts')) {
-      return validatePreferences({ ...saved, schemaVersion: 3, shortcuts: { ...defaultShortcut } })
+      saved = { ...saved, schemaVersion: 3, shortcuts: { ...defaultShortcut } }
     }
     if (saved?.schemaVersion === 2 && exactKeys(saved.shortcuts, ['enabled', 'activation', 'mode'])) {
-      return validatePreferences({ ...saved, schemaVersion: 3, shortcuts: { ...saved.shortcuts, behavior: 'preview' } })
+      saved = { ...saved, schemaVersion: 3, shortcuts: { ...saved.shortcuts, behavior: 'preview' } }
+    }
+    if (saved?.schemaVersion === 3) {
+      saved = { ...saved, schemaVersion: 4, formatting: createDefaults().formatting }
     }
     return validatePreferences(saved)
   } catch (error) {

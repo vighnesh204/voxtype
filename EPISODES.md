@@ -198,6 +198,15 @@ speech recognition. See the [dictionary guide](README.md#personal-dictionary)
 for schema, limits, trie complexity, conflict recovery and manual checks.
 Episodes 13C and 14 remain deferred pending AI runtime verification.
 
+## Episode 17A — Local rule-based formatting
+
+VT-05 and VT-07 use the existing dictionary Trie in a manual Writing Modes
+playground. Natural, Clean and Developer restrict six saved rules differently.
+See the [formatting guide](README.md#rule-based-formatting) for processing order,
+protected spans, validation, complexity, limitations and manual verification.
+Professional requires a model. Advanced developer formatting stays deferred.
+Episodes 13C and 14 still await AI runtime verification.
+
 ## Progress log
 
 | Episode | State | Evidence | Next action |
@@ -216,4 +225,5 @@ Episodes 13C and 14 remain deferred pending AI runtime verification.
 | 13B Part 1 | Compatibility research complete · CONDITIONAL GO for verification only | [Setup and safety review](docs/WHISPER_SETUP.md) records the Windows x64 CPU candidate, Tiny Q5_1 trial, published model and archive digests, resource estimates and Windows console output constraint. Documentation only. The 165 tests are the 13A baseline. No tests, builds, AI resource downloads or execution in Part 1. | Keep inference disabled. Part 2 must resolve archive bytes and provenance, DLL containment, CPU compatibility, no-install operation and private in-memory output before approval. |
 | 13B Part 2 | Documentation review complete · Candidate C, neither artifact approved | [Updated safety review](docs/WHISPER_SETUP.md) identifies the later model-loader fix, guarded plain stdout path, unresolved Windows DLL inventory and WASM memory configuration. Architecture GO, download HOLD, execution NO-GO, production NO-GO. No resource downloads, tests, builds or inference. | Keep the adapter disabled. Seek a patched, publisher-documented CPU package and review its exact source and manifest before reconsidering acquisition. |
 | 15 | Implemented · Windows UI verification pending | 188/188 tests passed including 23 new cases. Production build transformed 58 modules. Static validation passed. Isolated fixtures covered reload, conflicts, interrupted writes and reset isolation. React escaped highlighted markup in a local rendering check. | Check dialog focus, themes, filtering, restart persistence and recovery in a disposable checkout. Keep inference disabled. |
+| 17A | Implemented · Windows UI verification pending | 239/239 tests passed including 51 new cases. Production build transformed 63 modules and static validation passed. Synthetic tests cover old preferences, safety fallback, Unicode, mode restrictions and original/output ranges. | Verify Settings persistence, keyboard use, highlights, Restore original and both themes in a disposable checkout. Keep inference disabled. |
 
