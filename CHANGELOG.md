@@ -4,6 +4,12 @@
 
 ### Added
 
+- Persistent local dictionary with validated atomic saves, category and status
+  filters, editing, disable controls, confirmed deletion and recovery messages.
+- Unicode-aware longest phrase matching and an in-memory text playground with
+  highlighted replacements. Episodes 13C and 14 remain deferred pending AI
+  runtime verification. Speech recognition and automatic correction stay off.
+
 - Offline speech recognition foundation with a disabled production adapter,
   validated in-memory PCM handoff, cancellation, timeouts and bounded results.
 - Read-only dashboard engine status, planned multilingual model catalog
@@ -24,7 +30,7 @@
   and an independent session state reducer.
 - Resumable onboarding, local language and writing preferences, confirmed
   reset and temporary recovery when storage is unavailable.
-- Widget, voice state and writing examples plus an in-memory dictionary.
+- Widget, voice state and writing examples.
 - Central product metadata, feature availability and a Settings About section
   showing the development channel, version, storage and dictation status.
 - Static renderer build validation, automated release checks and a

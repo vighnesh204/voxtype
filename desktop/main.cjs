@@ -12,6 +12,8 @@ const { desktopConfig } = require('./config.cjs')
 const { createJsonStorage } = require('./preferences/storage.cjs')
 const { createPreferencesService } = require('./preferences/service.cjs')
 const { registerPreferences } = require('./preferences/ipc.cjs')
+const { createDictionary } = require('./dictionary/service.cjs')
+const { registerDictionary } = require('./dictionary/ipc.cjs')
 
 const entry = path.join(__dirname, '..', 'dist', 'index.html')
 const entryURL = pathToFileURL(entry).href
@@ -59,6 +61,8 @@ async function openWindow() {
 
   window.removeMenu()
   const contents = window.webContents
+  const dictionary = createDictionary()
+  const removeDictionary = registerDictionary(ipcMain, contents, entryURL, dictionary)
   const transcription = createTranscription()
   const removeSpeechStatus = registerSpeechStatus(ipcMain, contents, entryURL, transcription)
   app.once('before-quit', transcription.dispose)
@@ -89,6 +93,7 @@ async function openWindow() {
   window.once('closed', () => {
     app.removeListener('before-quit', transcription.dispose)
     removeSpeechStatus()
+    removeDictionary()
     transcription.dispose()
     powerMonitor.removeListener('suspend', microphone.suspend)
     powerMonitor.removeListener('lock-screen', microphone.suspend)
@@ -100,7 +105,7 @@ async function openWindow() {
   app.once('window-all-closed', async () => {
     removeShortcuts()
     shortcuts.shutdown()
-    await preferences.drained()
+    await Promise.all([preferences.drained(), dictionary.drained()])
     app.quit()
   })
   registerPreferences(ipcMain, contents, entryURL, preferences)

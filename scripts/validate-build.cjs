@@ -130,6 +130,9 @@ function validateBuild(root = project) {
       inspect('desktop/widget/manager.cjs')
       inspect('desktop/widget/positioning.cjs')
     }
+    if (inspect('desktop/dictionary', true)) {
+      for (const file of ['schema', 'service', 'ipc']) inspect('desktop/dictionary/' + file + '.cjs')
+    }
     if (inspect('desktop/transcription', true)) {
       for (const file of ['engine', 'coordinator', 'validation', 'ipc']) {
         const relative = 'desktop/transcription/' + file + '.cjs'
@@ -138,7 +141,7 @@ function validateBuild(root = project) {
     }
   }
   if (inspect('src', true) && inspect('src/core', true)) {
-    for (const file of ['shortcuts.js', 'session.js', 'preview.js']) inspect('src/core/' + file)
+    for (const file of ['shortcuts.js', 'session.js', 'preview.js', 'vocabulary.js', 'matcher.js']) inspect('src/core/' + file)
     if (inspect('src/core/transcription', true)) inspect('src/core/transcription/catalog.js')
     if (inspect('src/core/audio', true)) inspect('src/core/audio/analysis.js')
   }

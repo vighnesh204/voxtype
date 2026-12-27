@@ -19,7 +19,6 @@ export function AppShell() {
   const mic = useMicrophone()
   const recording = mic.shortcut && ['requesting', 'capturing', 'finalizing'].includes(mic.status)
   const { preferences, update, temporary, error, busy, changeSetup } = store
-  const [words, setWords] = useState([])
   const [hidden, setHidden] = useState(document.hidden)
   const main = useRef(null)
   const section = ['privacy', 'shortcuts'].includes(page) ? 'settings' : page
@@ -64,7 +63,7 @@ export function AppShell() {
       case 'home': return <Home mode={mode} setMode={setMode} restart={restart} setupDisabled={setupDisabled}
         shortcuts={shortcuts} navigate={setPage} recording={recording} />
       case 'history': return <History navigate={setPage} />
-      case 'dictionary': return <Dictionary words={words} setWords={setWords} />
+      case 'dictionary': return <Dictionary />
       case 'modes': return <WritingModes mode={mode} setMode={setMode} />
       case 'models': return <Models />
       case 'settings': return (

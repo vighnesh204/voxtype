@@ -24,7 +24,10 @@ test('availability separates current controls, demonstrations and future integra
   }
   assert.equal(availability(features.widget), 'Available')
   assert.equal(availability(features.sessionActivation), 'Available')
-  for (const id of ['widgetPreview', 'voiceStates', 'dictionary', 'writingExamples']) {
+  for (const id of ['dictionary', 'vocabularyMatching', 'dictionaryPlayground']) {
+    assert.equal(availability(features[id]), 'Available')
+  }
+  for (const id of ['widgetPreview', 'voiceStates', 'writingExamples']) {
     assert.equal(availability(features[id]), 'Preview', id)
   }
   assert.equal(availability(features.microphoneTest), 'Available')

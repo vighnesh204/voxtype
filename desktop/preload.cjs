@@ -16,6 +16,13 @@ function subscribe(callback) {
 }
 
 contextBridge.exposeInMainWorld('voxtype', {
+  dictionary: {
+    list: () => ipcRenderer.invoke('dictionary:list'),
+    add: fields => ipcRenderer.invoke('dictionary:add', fields),
+    update: (id, fields) => ipcRenderer.invoke('dictionary:update', id, fields),
+    remove: id => ipcRenderer.invoke('dictionary:remove', id),
+    setEnabled: (id, enabled) => ipcRenderer.invoke('dictionary:setEnabled', id, enabled),
+  },
   transcription: {
     getStatus: () => ipcRenderer.invoke('transcription:getStatus'),
   },

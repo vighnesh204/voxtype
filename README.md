@@ -261,7 +261,7 @@ Settings. Speech models remain unavailable. Writing examples remain previews.
 In Settings, **Run onboarding again** restarts the steps with your existing
 choices. **Review setup** on Home does the same. **Reset preferences** requires
 confirmation, restores the defaults below and reopens Welcome. It changes only
-preferences. Dictionary entries remain in memory until reload or exit.
+preferences. Saved dictionary entries survive restart, onboarding and preference reset.
 
 ### Development storage
 
@@ -320,6 +320,85 @@ History and audio retention are locked off. No account is required.
   Temporary mode suspends shortcuts and blocks changes to their configuration.
   Reloading saved settings discards temporary choices.
 
+## Personal dictionary
+
+Open **Dictionary → Add word** and enter a spoken phrase and preferred spelling.
+Assign General, Personal, Programming, Technology, Project, Company or Abbreviation.
+Categories organize the list. Search checks phrases, replacements and categories.
+Combine it with category and status filters. Disable an entry to exclude it from
+matching while keeping it available to edit. Deletion requires confirmation.
+
+**Test your dictionary** uses all enabled entries regardless of list filters.
+It highlights changes and counts replacements. Sample text is limited to 2,000
+UTF-16 units and stays in component memory until cleared, collapsed or unmounted.
+No microphone, model, network or clipboard access is involved.
+
+### Data and recovery
+
+The main process owns the Git-ignored, plaintext `.voxtype-data/dictionary.json`.
+Keep it private. Missing storage opens empty without seeding or writing anything.
+Schema version 1 has two fields, `schemaVersion` and `entries`. Each entry contains
+a generated UUIDv4 `id`, spoken `phrase` (1–150 Unicode code points),
+`replacement` (1–500), `category`, boolean `enabled`, and UTC ISO timestamps
+`createdAt` and `updatedAt`. The editor trims outer spaces. The service rejects
+blank fields, controls, malformed Unicode, unknown fields and normalized duplicate
+phrases, including disabled ones. Limits are 1,000 entries, 4 KiB per operation
+request and 4 MiB per file.
+
+Only the dashboard's trusted main frame can invoke list, add, update, remove
+and setEnabled. IPC validates arguments and returns entries or safe error codes.
+The main process serializes edits and validates a new snapshot before publishing it.
+Shared preference storage code checks paths and file identity, refuses links,
+exclusively creates `dictionary.pending`, flushes it, checks the previous file
+against the loaded snapshot and renames the staged file into place. Preferences
+use separate files. Only a confirmed save updates the displayed list.
+
+- On a conflict, reload and compare the latest entry before retrying. An open
+  draft remains available. If that entry changed, retain any needed text before
+  cancelling and reopening it. Failed loads block writes.
+- If a save is pending, wait for other instances. If the problem persists,
+  close all instances and back up both dictionary files privately. Inspect the
+  staged copy before moving it aside. Restore a known good regular file if
+  necessary. Never replace a newer schema with an older one.
+- Invalid JSON, duplicate records, unsafe paths and unsupported versions are
+  preserved. Resolve the storage problem or restore a valid backup, then reload.
+  For newer versions use a compatible app. Preference reset cannot repair this file.
+
+### Matching and integration
+
+`src/core/matcher.js` builds a Map trie when the playground opens and reuses
+it until entries change. Shared prefixes avoid scanning the full dictionary at
+each position. Grapheme segmentation keeps original UTF-16 offsets through
+NFKC normalization. Words include Unicode letters, numbers, marks, connector
+punctuation and joiners. Matching lowercases tokens, collapses whitespace runs
+and treats punctuation literally. The leftmost longest enabled phrase wins.
+Unmatched slices retain their spelling and whitespace. Output spelling is copied
+once and never scanned again. There is no fuzzy matching, language-specific
+stemming or automatic word segmentation for scripts without spaces.
+
+For P normalized phrase characters, T normalized input characters, L maximum
+normalized phrase length and R output length, expected index construction is
+O(P) time and space. With average constant-time Map lookups, transformation
+costs O(T × L + R) in the worst overlap case when long prefixes repeatedly
+fail near the end. Short prefixes usually stop early. Total space is O(P + T + R).
+The pure `createMatcher(entries)(input)` result contains `text` and `changes`
+with entry IDs and half-open original and output ranges for safe text highlights.
+A future formatter can apply it once to a finalized transcript. Automatic
+correction and project scanning remain pending. Episodes 13C and 14 are
+deferred pending AI runtime compatibility and security verification.
+
+### Manual dictionary checks
+
+In a disposable checkout, add “react” → “React”, “react js” → “React.js”
+and “mongo db” → “MongoDB”. Test “Maine react js aur mongo db use kiya hai.”
+Expect “Maine React.js aur MongoDB use kiya hai.” with two highlights.
+Disable the longer phrase and check the shorter fallback. Try a duplicate
+with different spacing and case. Exercise filters, edit, Enter, Escape, focus
+return, delete confirmation, Clear and both themes. Restart and repeat setup
+to check persistence. With the app closed and a disposable backup, try malformed
+JSON and a leftover pending file separately. Check recovery without overwriting
+either file and restore the fixture afterward.
+
 ## Verification
 
 Run these checks from the project root with dependencies already available.
@@ -330,8 +409,8 @@ npm run build
 node scripts/validate-build.cjs
 ```
 
-Episode 13A passed 165/165 tests, including the previous 131 cases.
-Vite transformed 56 modules. Static validation passed for both HTML entries,
+Episode 15 passed 188/188 tests, including the previous 165 cases.
+Vite transformed 58 modules. Static validation passed for both HTML entries,
 their local JS, module preload and CSS
 references, the worklet URL and processor, Electron entry files, unexpected output and common private-data
 markers. A failure exits nonzero. See the [limits of static validation](docs/RELEASE.md#local-verification).
@@ -358,8 +437,7 @@ After installation and a build, disconnect from the network and run `npm start`.
    multilingual, Base is recommended and all four downloads are disabled.
    Verify that no transcript, file picker or permission prompt appears.
 5. In Dictionary add “use effect” → “useEffect”, search for it, edit, cancel
-   deletion and finally delete it. Confirm an entry left in memory disappears
-   after a restart.
+   deletion and restart. Confirm the saved entry persists, then delete it.
 6. Run onboarding again and confirm choices remain. Cancel a reset and check
    nothing changed. In a disposable checkout, confirm reset and check Welcome
    and the defaults return without removing unrelated data.

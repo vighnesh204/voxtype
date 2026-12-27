@@ -3,7 +3,6 @@ const path = require('node:path')
 const { PreferenceError, validatePreferences } = require('./schema.cjs')
 
 const project = path.resolve(__dirname, '../..')
-const maxBytes = 8192
 
 async function inspect(target, directory) {
   let info
@@ -22,12 +21,21 @@ async function inspect(target, directory) {
 
 // Tests may select a fresh, direct project child. No paths come from IPC.
 function createJsonStorage(fixture) {
+  return atomicStorage(fixture, 'preferences', 8192, validatePreferences)
+}
+
+function createDictionaryStorage(fixture) {
+  const { validateDictionary } = require('../dictionary/schema.cjs')
+  return atomicStorage(fixture, 'dictionary', 4 * 1024 * 1024, validateDictionary)
+}
+
+function atomicStorage(fixture, name, maxBytes, validate) {
   if (fixture !== undefined && (typeof fixture !== 'string' || !/^\.voxtype-test-[a-zA-Z0-9]+$/.test(fixture))) {
     throw new PreferenceError('unsafe')
   }
   const directory = path.join(project, fixture ?? '.voxtype-data')
-  const file = path.join(directory, 'preferences.json')
-  const temp = path.join(directory, 'preferences.pending')
+  const file = path.join(directory, name + '.json')
+  const temp = path.join(directory, name + '.pending')
 
   async function read() {
     if (!await inspect(directory, true)) return null
@@ -40,22 +48,25 @@ function createJsonStorage(fixture) {
       if (info.dev !== opened.dev || info.ino !== opened.ino || opened.nlink !== 1) {
         throw new PreferenceError('unsafe')
       }
-      const bytes = Buffer.alloc(maxBytes + 1)
+      const bytes = Buffer.alloc(info.size + 1)
       let length = 0
       while (length < bytes.length) {
         const { bytesRead } = await handle.read(bytes, length, bytes.length - length)
         if (!bytesRead) break
         length += bytesRead
       }
-      if (length > maxBytes) throw new PreferenceError('invalid')
-      return bytes.toString('utf8', 0, length)
+      if (length !== info.size) throw new PreferenceError('changed')
+      try {
+        return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, length))
+      } catch { throw new PreferenceError('invalid') }
     } finally {
       await handle.close()
     }
   }
 
-  async function save(preferences, expected) {
-    const text = JSON.stringify(validatePreferences(preferences), null, 2) + '\n'
+  async function save(value, expected) {
+    const text = JSON.stringify(validate(value), null, 2) + '\n'
+    if (Buffer.byteLength(text) > maxBytes) throw new PreferenceError('invalid')
     if (!await inspect(directory, true)) {
       try {
         await fs.mkdir(directory, { mode: 0o700 })
@@ -105,4 +116,4 @@ function createJsonStorage(fixture) {
   return { read, save }
 }
 
-module.exports = { createJsonStorage }
+module.exports = { createJsonStorage, createDictionaryStorage }

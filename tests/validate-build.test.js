@@ -15,7 +15,13 @@ function fixture(t, overrides = {}) {
   const root = fs.mkdtempSync(path.join(project, '.voxtype-test-'))
   const directories = ['desktop', 'desktop/preferences', 'desktop/shortcuts', 'desktop/widget', 'src', 'src/core', 'dist', 'dist/assets', 'scripts']
   directories.push('desktop/transcription', 'src/core/transcription', 'src/core/audio')
+  directories.push('desktop/dictionary')
   const files = {
+    'desktop/dictionary/schema.cjs': '// schema',
+    'desktop/dictionary/service.cjs': '// service',
+    'desktop/dictionary/ipc.cjs': '// ipc',
+    'src/core/vocabulary.js': '// vocabulary',
+    'src/core/matcher.js': '// matcher',
     'desktop/transcription/engine.cjs': '// disabled adapter',
     'desktop/transcription/coordinator.cjs': '// coordinator',
     'desktop/transcription/ipc.cjs': '// read-only status',
