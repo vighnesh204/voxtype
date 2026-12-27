@@ -4,6 +4,15 @@
 
 ### Added
 
+- Independent recording widget with a live level display, timer, Stop,
+  Cancel and brief validation feedback. It opens without requesting focus
+  on the pointer's display and responds to work area changes.
+- Separate shortcut recording opt-in after a successful microphone test
+  and a current permission check. A saved choice requires fresh approval
+  each run. Preview and the Home demo keep the microphone off.
+- Mock window, permission, lifecycle, display, audio and IPC coverage,
+  plus local build checks for both renderer entries.
+
 - Windows Electron desktop shell with local React screens, navigation, themes
   and an independent session state reducer.
 - Resumable onboarding, local language and writing preferences, confirmed
@@ -26,9 +35,11 @@
 
 - Separated desktop configuration from saved preferences. Packaged storage
   remains deferred along with Windows packaging and deployment.
-- Version 2 preferences preserve version 1 settings and start with shortcuts
-  disabled. Only a successful opt-in enables registration on later launches.
-
+- Version 3 preferences migrate version 1 with shortcuts disabled and preserve
+  version 2 shortcut choices in preview mode.
+- One dashboard audio service supports manual tests and authorized shortcuts.
+  Only shortcut recordings can continue minimized, with a visible widget.
+  Indicator loss, lock and suspend interrupt capture.
 - Shortcut previews and microphone tests exclude each other. Tests release
   the microphone on completion, cancellation, device changes or hiding the
   window. Audio is discarded without saving or uploading.

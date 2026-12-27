@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Dialog, IconButton } from '../Controls.jsx'
 import { Icon } from '../Icon.jsx'
 import { VoiceVisualization } from './VoiceVisualization.jsx'
+import { WidgetPill } from '../../widget/WidgetPill.jsx'
+import '../../widget/widget.css'
 
 const states = {
   idle: 'Idle',
@@ -20,24 +22,24 @@ const waveform = heights.map((h, i) => (
 export function FloatingWidgetPreview({ onClose }) {
   const [state, setState] = useState('idle')
   const processing = state === 'processing'
-  const listening = state === 'listening'
 
   return (
     <Dialog title="Widget preview" onClose={onClose}>
       <p>Visual demo only. The microphone stays off and the timer shows a sample duration.</p>
       <div className="widget-stage">
         <VoiceVisualization state={state} />
+        {state === 'listening' ? <WidgetPill state={{ phase: 'preview', level: 0.55, seconds: 8 }}
+          stop={() => setState('processing')} cancel={() => setState('cancelled')} /> :
         <div className="widget" data-state={state}>
           <IconButton icon="mic" label="Preview listening" onClick={() => setState('listening')} />
           <svg className="waveform" viewBox="0 0 120 32" aria-hidden="true">{waveform}</svg>
           <span>{state === 'idle' || state === 'cancelled' ? '00:00' : '00:08'}</span>
           <IconButton icon="close" label="Preview cancellation" onClick={() => setState('cancelled')} />
-          <button className="finish" title={listening ? 'Preview processing' : 'Preview completion'}
-            aria-label={listening ? 'Preview processing' : 'Preview completion'}
-            onClick={() => setState(listening ? 'processing' : 'completed')}>
+          <button className="finish" title="Preview completion" aria-label="Preview completion"
+            onClick={() => setState('completed')}>
             {processing ? <span className="spinner" /> : <Icon name="check" size={18} />}
           </button>
-        </div>
+        </div>}
       </div>
       <label className="state-picker">Preview state
         <select value={state} onChange={event => setState(event.target.value)}>

@@ -13,9 +13,15 @@ const html = `<!doctype html><html><head>
 
 function fixture(t, overrides = {}) {
   const root = fs.mkdtempSync(path.join(project, '.voxtype-test-'))
-  const directories = ['desktop', 'desktop/preferences', 'desktop/shortcuts', 'src', 'src/core', 'dist', 'dist/assets', 'scripts']
+  const directories = ['desktop', 'desktop/preferences', 'desktop/shortcuts', 'desktop/widget', 'src', 'src/core', 'dist', 'dist/assets', 'scripts']
   const files = {
     'dist/index.html': html,
+    'dist/widget.html': html.replace('app.js', 'widget-local.js').replace('app.css', 'styles-local.css'),
+    'dist/assets/widget-local.js': '// widget renderer',
+    'dist/assets/styles-local.css': 'body { margin: 0; }',
+    'desktop/widget-preload.cjs': '// dedicated preload',
+    'desktop/widget/manager.cjs': '// widget manager',
+    'desktop/widget/positioning.cjs': '// positioning',
     'dist/assets/app.js': 'throw new Error("Validation must never run the renderer"); new URL("capture.worklet-local.js",import.meta.url)',
     'dist/assets/capture.worklet-local.js': 'registerProcessor("voxtype-capture", Capture)',
     'desktop/microphone.cjs': '// microphone gate',
@@ -80,6 +86,19 @@ test('missing, unreferenced and invalid local worklet assets fail validation', t
   assert.match(validateBuild(other).join('\n'), /local capture worklet/)
   const invalid = fixture(t, { 'dist/assets/capture.worklet-local.js': '// empty' })
   assert.match(validateBuild(invalid).join('\n'), /Missing capture processor/)
+})
+
+test('widget entry, preload and isolated local resources are required', t => {
+  for (const file of ['dist/widget.html', 'desktop/widget-preload.cjs', 'dist/assets/widget-local.js']) {
+    assert.ok(validateBuild(fixture(t, { [file]: null })).some(message => message.includes(file)))
+  }
+  const wrongEntry = html.replace('app.css', 'styles-local.css')
+  assert.match(validateBuild(fixture(t, { 'dist/widget.html': wrongEntry })).join('\n'), /Widget: Unexpected renderer/)
+  const external = wrongEntry.replace('./assets/app.js', 'https://example.invalid/widget-local.js')
+  assert.match(validateBuild(fixture(t, { 'dist/widget.html': external })).join('\n'), /Widget: Invalid script/)
+  const wrongPreload = wrongEntry.replace('app.js', 'widget-local.js')
+    .replace('</head>', '<link rel="modulepreload" href="./assets/app.js"></head>')
+  assert.match(validateBuild(fixture(t, { 'dist/widget.html': wrongPreload })).join('\n'), /Unexpected widget resource/)
 })
 
 test('missing and empty renderer assets fail independently', t => {

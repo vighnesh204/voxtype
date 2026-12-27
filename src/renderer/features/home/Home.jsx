@@ -6,7 +6,7 @@ import { VoiceVisualization } from '../../components/voice/VoiceVisualization.js
 import { FloatingWidgetPreview } from '../../components/voice/FloatingWidgetPreview.jsx'
 import { ModeSelector } from '../writing-modes/WritingModes.jsx'
 
-export function Home({ mode, setMode, restart, setupDisabled, shortcuts, navigate }) {
+export function Home({ mode, setMode, restart, setupDisabled, shortcuts, navigate, recording }) {
   const [showWidget, setShowWidget] = useState(false)
   const preview = Boolean(shortcuts.previewId)
 
@@ -14,7 +14,7 @@ export function Home({ mode, setMode, restart, setupDisabled, shortcuts, navigat
     <div className="home">
       <header className="home-tools">
         <ModeSelector mode={mode} setMode={setMode} />
-        <button className="button" onClick={() => setShowWidget(true)} aria-haspopup="dialog">
+        <button className="button" disabled={recording} onClick={() => setShowWidget(true)} aria-haspopup="dialog">
           <Icon name="wave" size={17} />Widget preview
         </button>
       </header>
@@ -34,10 +34,10 @@ export function Home({ mode, setMode, restart, setupDisabled, shortcuts, navigat
         </div>
       </section>
       <footer className="statuses">
-        <span><Icon name="micOff" size={16} />Microphone off</span>
+        {!recording && <span><Icon name="micOff" size={16} />Microphone off</span>}
         <span><Icon name="box" size={16} />{speechModelStatus}</span>
       </footer>
-      {showWidget && <FloatingWidgetPreview onClose={() => setShowWidget(false)} />}
+      {showWidget && !recording && <FloatingWidgetPreview onClose={() => setShowWidget(false)} />}
     </div>
   )
 }

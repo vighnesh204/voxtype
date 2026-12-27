@@ -48,9 +48,13 @@ function createPreferencesService(storage, shortcuts) {
       if (!current || !shortcuts) throw new PreferenceError('unavailable')
       const config = { ...current.shortcuts }
       if (operation === 'update') config.activation = activation
-      else if (operation === 'enable' || operation === 'disable') config.enabled = operation === 'enable'
+      else if (operation === 'behavior') config.behavior = activation
+      else if (operation === 'enable' || operation === 'disable') {
+        config.enabled = operation === 'enable'
+        if (!config.enabled) config.behavior = 'preview'
+      }
       else throw new PreferenceError('payload')
-      await shortcuts.change(config, () => commit(next => { next.shortcuts = config }))
+      await shortcuts.change(config, () => commit(next => { next.shortcuts = config }), operation === 'behavior')
       return shortcuts.status()
     })
   }

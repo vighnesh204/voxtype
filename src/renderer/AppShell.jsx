@@ -9,12 +9,15 @@ import { Settings } from './features/settings/Settings.jsx'
 import { Onboarding } from './features/onboarding/Onboarding.jsx'
 import { usePreferences } from './preferences/usePreferences.js'
 import { useShortcuts } from './features/shortcuts/useShortcuts.js'
+import { useMicrophone } from './features/microphone/useMicrophone.js'
 import { PreferenceNotice } from './preferences/PreferenceNotice.jsx'
 
 export function AppShell() {
   const [page, setPage] = useState('home')
   const store = usePreferences()
   const shortcuts = useShortcuts()
+  const mic = useMicrophone()
+  const recording = mic.shortcut && ['requesting', 'capturing', 'finalizing'].includes(mic.status)
   const { preferences, update, temporary, error, busy, changeSetup } = store
   const [words, setWords] = useState([])
   const [hidden, setHidden] = useState(document.hidden)
@@ -55,17 +58,17 @@ export function AppShell() {
 
   function renderPage() {
     if (inSetup) {
-      return <Onboarding store={store} setMode={setMode} />
+      return <Onboarding store={store} setMode={setMode} recording={recording} />
     }
     switch (section) {
       case 'home': return <Home mode={mode} setMode={setMode} restart={restart} setupDisabled={setupDisabled}
-        shortcuts={shortcuts} navigate={setPage} />
+        shortcuts={shortcuts} navigate={setPage} recording={recording} />
       case 'history': return <History navigate={setPage} />
       case 'dictionary': return <Dictionary words={words} setWords={setWords} />
       case 'modes': return <WritingModes mode={mode} setMode={setMode} />
       case 'models': return <Models />
       case 'settings': return (
-        <Settings store={store} navigate={setPage} setupDisabled={setupDisabled} shortcuts={shortcuts} />
+        <Settings store={store} navigate={setPage} setupDisabled={setupDisabled} shortcuts={shortcuts} mic={mic} />
       )
     }
   }
@@ -80,6 +83,12 @@ export function AppShell() {
         collapsed={sidebarCollapsed} setCollapsed={value => update('appearance', 'sidebarCollapsed', value)} />}
       <div className="workspace">
         <PreferenceNotice store={store} />
+        {recording && <div className="preference-notice">
+          <strong role="status">{mic.status === 'capturing' ? 'Microphone active · Recording' :
+            mic.status === 'finalizing' ? 'Checking audio' : 'Starting microphone…'}</strong>
+          {mic.status === 'capturing' && <button className="button" onClick={mic.stop}>Stop</button>}
+          <button className="button" onClick={mic.cancel}>Cancel</button>
+        </div>}
         <main ref={main} id="content" key={view}>
           {renderPage()}
         </main>

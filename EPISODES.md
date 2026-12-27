@@ -153,6 +153,27 @@ hidden windows, navigation, errors and shutdown. See the
 [audio pipeline](README.md#audio-pipeline) and [manual checks](README.md#manual-windows-microphone-checks).
 Whisper integration remains deferred to Episode 13.
 
+## Episode 12 implementation
+
+The dashboard and floating widget use separate local HTML entries, preloads
+and Electron sessions. The dashboard owns the only microphone stream and
+bounded worklet buffer. Main coordinates the session ID, permission window,
+timeout and widget lifecycle. The widget can acknowledge status and stop
+or cancel its own session. It receives normalized meter data and timing.
+It never receives audio, device identifiers or shortcut configuration.
+
+The manager creates a hidden window on demand and uses `showInactive()`
+after the first state acknowledgment. It chooses the pointer display once,
+uses work area coordinates in DIP and repositions when displays change.
+Indicator failure interrupts capture. Manual tests still end on minimize.
+Only approved shortcuts can continue while minimized. Stop validates and
+discards, while Cancel discards immediately. Lock and suspend revoke approval.
+
+Version 3 preferences keep existing shortcuts in preview mode on migration.
+Recording requires a successful foreground test, granted OS access and
+explicit consent each run. The Home demo uses sample values. See the
+[Windows checklist](README.md#manual-windows-widget-checks) for native checks.
+
 ## Progress log
 
 | Episode | State | Evidence | Next action |
@@ -166,4 +187,5 @@ Whisper integration remains deferred to Episode 13.
 | 09 | Production architecture and release readiness implemented | Metadata, feature states, desktop configuration, About, build validator, changelog and release guide. `npm.cmd test` passed 45/45 including all 32 prior tests. `npm.cmd run build` transformed 40 modules. `node scripts/validate-build.cjs` passed for local renderer and Electron files. No installer generated. | Electron was not launched. Check About, themes, keyboard focus, offline startup, live IPC, preference recovery and relaunch on Windows. Episode 10 covers shortcuts. |
 | 10 | Opt-in global toggle and visual preview implemented | `npm.cmd test` passed 67/67 including 45 prior cases. Fake adapters and clocks covered registration, conflicts, rollback, repeat filtering, timeout, stale IDs and cleanup. Migration, IPC and preload subscription tests passed. Static React markup checks passed. `npm.cmd run build` transformed 45 modules. `node scripts/validate-build.cjs` passed. | No Electron launch or live shortcut registration. User verification remains for Windows conflicts, focus, repeats, restart, Escape and cleanup. Episode 11 covers explicit microphone setup and audio. |
 | 11 | In-memory microphone test implemented | `npm.cmd test` passed 105/105 including 67 prior cases. Synthetic signals, fake media, timers, permission and preview tests passed. Static React markup checked with synthetic states. `npm.cmd run build` transformed 50 modules and emitted a local capture worklet. `node scripts/validate-build.cjs` passed. | No Electron launch, live recording or real shortcut registration. Verify permissions, devices, worklet loading, feedback, timeout and release on Windows. Episode 12 covers the widget. |
+| 12 | Floating widget and opt-in recording implemented | `npm.cmd test` passed 131/131 including 105 prior cases. Mock windows, displays, shortcuts, permissions and synthetic audio covered consent, parallel requests, failure recovery and cleanup. Static React markup passed. `npm.cmd run build` transformed 54 modules. `node scripts/validate-build.cjs` passed for both entries and the worklet. | No Electron launch, live microphone, native shortcut or Windows interaction tests. Check focus, DPI, minimized recording, interruption and release manually. Episode 13 remains unstarted. |
 

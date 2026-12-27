@@ -1,9 +1,10 @@
 const { trustedFrame } = require('../preferences/ipc.cjs')
 const { accelerators } = require('../../src/core/shortcuts.js')
 
-const operations = ['getStatus', 'enable', 'disable', 'update', 'stop', 'enterTemporary']
+const operations = ['getStatus', 'enable', 'disable', 'update', 'stop', 'enterTemporary', 'behavior']
 
 function validArgs(operation, args) {
+  if (operation === 'behavior') return args.length === 1 && ['record', 'preview'].includes(args[0])
   if (operation === 'update') {
     return args.length === 1 && typeof args[0] === 'string' &&
       Buffer.byteLength(args[0]) <= 32 && accelerators.includes(args[0])

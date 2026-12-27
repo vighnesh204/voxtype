@@ -38,7 +38,7 @@ function About({ temporary, error }) {
   )
 }
 
-export function Settings({ store, navigate, setupDisabled, shortcuts }) {
+export function Settings({ store, navigate, setupDisabled, shortcuts, mic }) {
   const { preferences, update, changeSetup, temporary } = store
   const { appearance, language, writing } = preferences
   const [confirmReset, setConfirmReset] = useState(false)
@@ -62,7 +62,7 @@ export function Settings({ store, navigate, setupDisabled, shortcuts }) {
       <Setting title="Languages" description="Transcription and language conversion are not available yet.">
         <LanguageFields language={language} update={update} />
       </Setting>
-      <MicrophoneSettings previewId={shortcuts.previewId} />
+      <MicrophoneSettings previewId={shortcuts.previewId} mic={mic} />
       <ShortcutSettings shortcuts={shortcuts} disabled={setupDisabled} temporary={temporary} reload={store.reload} />
       <Setting title="Writing preferences" description="Preview your default writing mode.">
         <ModeSelector mode={writing.mode} setMode={value => update('writing', 'mode', value)} />
@@ -82,7 +82,7 @@ export function Settings({ store, navigate, setupDisabled, shortcuts }) {
       <About temporary={temporary} error={store.error} />
       {confirmReset && (
         <Dialog title="Reset preferences?" onClose={close}>
-          <p>Disable the global shortcut, restore its default combination and stop any preview. Restore the system theme, expanded sidebar, automatic input, original language output and Natural writing mode. Setup will restart at Welcome.</p>
+          <p>Stop any shortcut recording or preview, disable the shortcut and restore its default combination and preview mode. Restore the system theme, expanded sidebar, automatic input, original language output and Natural writing mode. Setup will restart at Welcome.</p>
           <p>History and audio retention stay off. Dictionary entries, models and other files are untouched.</p>
           <div className="actions">
             <button className="button" onClick={close}>Cancel</button>

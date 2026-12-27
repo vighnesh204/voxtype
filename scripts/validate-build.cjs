@@ -3,15 +3,16 @@ const path = require('node:path')
 
 const project = path.resolve(__dirname, '..')
 const desktopFiles = [
-  'main.cjs', 'launch.cjs', 'preload.cjs', 'config.cjs', 'microphone.cjs',
+  'main.cjs', 'launch.cjs', 'preload.cjs', 'config.cjs', 'microphone.cjs', 'widget-preload.cjs',
   'preferences/defaults.cjs', 'preferences/schema.cjs', 'preferences/service.cjs',
   'preferences/storage.cjs', 'preferences/ipc.cjs',
 ]
 
 // Accept only the static shell Vite currently emits. Do not turn arbitrary URLs
 // from the HTML into filesystem paths.
-function parseAssets(html, errors) {
+function parseAssets(html, errors, widget = false) {
   const assets = new Set()
+  let hasEntry = false
   const markup = html.replace(/<!--[\s\S]*?-->/g, '')
   for (const [, name, raw] of markup.matchAll(/<([a-z][\w-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi)) {
     const element = name.toLowerCase()
@@ -42,23 +43,35 @@ function parseAssets(html, errors) {
     }
 
     const script = element === 'script'
-    if (!script && attrs.get('rel')?.toLowerCase() !== 'stylesheet') {
+    const preload = !script && attrs.get('rel')?.toLowerCase() === 'modulepreload'
+    if (!script && !preload && attrs.get('rel')?.toLowerCase() !== 'stylesheet') {
       errors.push('Only local stylesheet links are supported in dist/index.html.')
       continue
     }
     const ref = attrs.get(script ? 'src' : 'href')
-    const extension = script ? '.js' : '.css'
+    const extension = script || preload ? '.js' : '.css'
     if (!ref || !/^(?:\.\/)?assets\/[\w-][\w.-]*$/.test(ref) || !ref.endsWith(extension)) {
       errors.push('Invalid ' + (script ? 'script' : 'stylesheet') + ' reference. Use ./assets/<name>' + extension + ' in dist/index.html.')
       continue
     }
-    assets.add(ref.slice(ref.lastIndexOf('/') + 1))
+    const assetName = ref.slice(ref.lastIndexOf('/') + 1)
+    if (widget && !script && !(preload ? /^shared-[\w-]+\.js$/ : /^styles-[\w-]+\.css$/).test(assetName)) {
+      errors.push('Unexpected widget resource. Check the widget session allowlist.')
+    }
+    if (script) {
+      if (hasEntry || (widget ? !/^widget-[\w-]+\.js$/.test(assetName) : assetName.startsWith('widget-'))) {
+        errors.push('Unexpected renderer entry script.')
+      }
+      hasEntry = true
+    }
+    assets.add(assetName)
   }
   for (const extension of ['.js', '.css']) {
     if (![...assets].some(file => file.endsWith(extension))) {
       errors.push('Missing ' + extension + ' reference in dist/index.html. Rebuild with npm run build.')
     }
   }
+  if (!hasEntry) errors.push('Missing renderer entry script.')
   return assets
 }
 
@@ -110,13 +123,17 @@ function validateBuild(root = project) {
       inspect('desktop/shortcuts/manager.cjs')
       inspect('desktop/shortcuts/ipc.cjs')
     }
+    if (inspect('desktop/widget', true)) {
+      inspect('desktop/widget/manager.cjs')
+      inspect('desktop/widget/positioning.cjs')
+    }
   }
   if (inspect('src', true) && inspect('src/core', true)) {
     for (const file of ['shortcuts.js', 'session.js', 'preview.js']) inspect('src/core/' + file)
   }
   if (!inspect('dist', true)) return errors
   for (const file of fs.readdirSync(path.join(root, 'dist'))) {
-    if (!['index.html', 'assets'].includes(file)) {
+    if (!['index.html', 'widget.html', 'assets'].includes(file)) {
       errors.push('Unexpected entry dist/' + file + '. Remove development or private data from the output.')
     }
   }
@@ -124,6 +141,13 @@ function validateBuild(root = project) {
   const html = fs.readFileSync(path.join(root, 'dist/index.html'), 'utf8')
   checkContents('dist/index.html', html, errors)
   const references = parseAssets(html, errors)
+  if (inspect('dist/widget.html')) {
+    const widget = fs.readFileSync(path.join(root, 'dist/widget.html'), 'utf8')
+    checkContents('dist/widget.html', widget, errors)
+    const problems = []
+    for (const file of parseAssets(widget, problems, true)) references.add(file)
+    for (const problem of problems) errors.push('Widget: ' + problem.replaceAll('index.html', 'widget.html'))
+  }
   if (!inspect('dist/assets', true)) return errors
 
   // Vite emits the worklet as a sibling URL in renderer JS, never an HTML script.

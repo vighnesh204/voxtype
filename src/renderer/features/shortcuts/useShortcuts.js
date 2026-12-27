@@ -49,6 +49,7 @@ export function useShortcuts() {
     label: failure ? 'Status unavailable' : status ? shortcutRegistration(status) : 'Checking…',
     setEnabled: enabled => run(enabled ? 'enable' : 'disable'),
     select: key => run('update', key),
+    setBehavior: behavior => run('behavior', behavior),
     stop: () => run('stop', status.previewId),
   }
 }

@@ -1,6 +1,7 @@
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme, session } = require('electron')
+const { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme, session, powerMonitor, screen, systemPreferences } = require('electron')
+const { createWidget } = require('./widget/manager.cjs')
 const { createShortcutManager } = require('./shortcuts/manager.cjs')
 const { installMicrophone } = require('./microphone.cjs')
 const { registerShortcuts, sendStatus } = require('./shortcuts/ipc.cjs')
@@ -14,14 +15,15 @@ const entry = path.join(__dirname, '..', 'dist', 'index.html')
 const entryURL = pathToFileURL(entry).href
 const assetsURL = new URL('./assets/', entryURL).href
 
-function restrictSession(localSession) {
+function restrictSession(localSession, pageURL = entryURL) {
   localSession.setPermissionCheckHandler(() => false)
   localSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false))
   localSession.on('will-download', event => event.preventDefault())
   localSession.webRequest.onBeforeRequest(({ url, resourceType }, respond) => {
-    const page = resourceType === 'mainFrame' && url === entryURL
-    const asset = ['script', 'stylesheet'].includes(resourceType) && url.startsWith(assetsURL)
-    const worklet = resourceType === 'other' && url.startsWith(assetsURL) &&
+    const page = resourceType === 'mainFrame' && url === pageURL
+    const asset = ['script', 'stylesheet'].includes(resourceType) && url.startsWith(assetsURL) &&
+      (pageURL === entryURL || /^(?:(?:widget|shared)-[\w-]+\.js|styles-[\w-]+\.css)$/.test(url.slice(assetsURL.length)))
+    const worklet = pageURL === entryURL && resourceType === 'other' && url.startsWith(assetsURL) &&
       /^capture\.worklet-[\w-]+\.js$/.test(url.slice(assetsURL.length))
     respond({ cancel: !page && !asset && !worklet })
   })
@@ -55,19 +57,38 @@ async function openWindow() {
 
   window.removeMenu()
   const contents = window.webContents
+  const widgetSession = session.fromPartition('voxtype-widget')
+  restrictSession(widgetSession, new URL('widget.html', entryURL).href)
+  const widget = createWidget({
+    BrowserWindow, screen, ipcMain, session: widgetSession,
+    action: (id, command) => microphone.control(id, command),
+    failed: id => microphone.control(id, 'cancel'),
+  })
   const microphone = installMicrophone({
-    ipcMain, session: session.defaultSession, window, entryURL,
+    ipcMain, session: session.defaultSession, window, entryURL, widget,
+    permissionGranted: () => systemPreferences.getMediaAccessStatus('microphone') === 'granted',
+    notify: () => shortcuts.publish(),
     previewActive: () => Boolean(shortcuts.status().previewId),
   })
   const shortcuts = createShortcutManager({
-    adapter: globalShortcut,
+    adapter: globalShortcut, recording: microphone,
     canPreview: () => !microphone.busy(),
     isReady: () => app.isReady(),
     notify: status => sendStatus(contents, entryURL, status),
   })
   const preferences = createPreferencesService(storage, shortcuts)
   const removeShortcuts = registerShortcuts(ipcMain, contents, entryURL, preferences, shortcuts)
-  app.once('will-quit', shortcuts.shutdown)
+  powerMonitor.on('suspend', microphone.suspend)
+  powerMonitor.on('lock-screen', microphone.suspend)
+  app.once('before-quit', microphone.suspend)
+  window.once('closed', () => {
+    powerMonitor.removeListener('suspend', microphone.suspend)
+    powerMonitor.removeListener('lock-screen', microphone.suspend)
+    app.removeListener('before-quit', microphone.suspend)
+    microphone.dispose()
+    shortcuts.shutdown()
+    widget.dispose()
+  })
   app.once('window-all-closed', async () => {
     removeShortcuts()
     shortcuts.shutdown()

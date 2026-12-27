@@ -60,9 +60,11 @@ that upgrades correctly from any previously distributed build.
   and capabilities from `src/core/features.js`. Neither controls privileges.
   Availability describes this build. The preferences service separately
   reports storage problems and temporary mode.
-- Development uses version 2 JSON at `.voxtype-data/preferences.json`.
-  Version 1 loads with shortcuts disabled and upgrades on the next change.
-  Test both schemas with disposable data before an upgrade or rollback.
+- Development uses version 3 JSON at `.voxtype-data/preferences.json`.
+  Version 1 loads with shortcuts disabled. Version 2 retains registration
+  in preview mode. The next actual change saves version 3. A saved recording
+  preference still requires a new test and approval on launch.
+  Test all three schemas with disposable data before an upgrade or rollback.
   The service can reuse its read/save contract with a future adapter.
   Today's adapter deliberately limits paths to the project.
 
@@ -96,9 +98,10 @@ existing tests and new success and failure cases to pass. Use only isolated
 fixtures for storage and validation. Add runtime integration tests when
 native capabilities arrive.
 
-The validator reads the desktop entry points, preload and supporting module
-file metadata. It checks the generated HTML and its flat, relative JavaScript
-and stylesheet references against regular, nonempty files in `dist/assets/`.
+The validator checks the desktop entry points, both preloads and supporting
+module files. It checks `dist/index.html` and `dist/widget.html`, including
+local scripts, module preloads and styles in `dist/assets/`. Review generated
+widget filenames against the dedicated session's resource allowlist.
 It also checks the renderer references one local capture worklet with the
 expected processor registration.
 It rejects unexpected files, links, external or absolute references, CSS
@@ -130,6 +133,10 @@ Run `npm start` and the [README walkthrough](../README.md#verification).
 - [ ] Run the [microphone checks](../README.md#manual-windows-microphone-checks).
       Verify explicit activation, permission denial, worklet loading,
       release on every exit and no residual audio.
+- [ ] Run the [widget checks](../README.md#manual-windows-widget-checks).
+      Confirm non-activating display, visibility during minimized capture,
+      mixed-DPI positioning, explicit consent, indicator loss and shutdown.
+      Verify the widget bridge cannot request media or start a session.
 - [ ] Before packaging, verify offline dictation, cancellation, silence,
       timeout, stale results, worker recovery and safe insertion on Windows.
       Require preview for unsafe or changed targets and never auto-submit.

@@ -6,7 +6,7 @@ export const accelerators = Object.freeze([
 ])
 
 export const defaultShortcut = Object.freeze({
-  enabled: false, activation: accelerators[0], mode: 'toggle',
+  enabled: false, activation: accelerators[0], mode: 'toggle', behavior: 'preview',
 })
 
 export function shortcutLabel(activation) {
@@ -16,8 +16,9 @@ export function shortcutLabel(activation) {
 export function validShortcut(value) {
   return value != null && typeof value === 'object' &&
     Object.getPrototypeOf(value) === Object.prototype &&
-    Reflect.ownKeys(value).length === 3 &&
-    ['enabled', 'activation', 'mode'].every(key => Object.hasOwn(value, key)) &&
+    Reflect.ownKeys(value).length === 4 &&
+    ['enabled', 'activation', 'mode', 'behavior'].every(key => Object.hasOwn(value, key)) &&
+    (value.behavior === 'preview' || (value.behavior === 'record' && value.enabled)) &&
     typeof value.enabled === 'boolean' && value.mode === 'toggle' &&
     accelerators.includes(value.activation)
 }

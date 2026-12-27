@@ -11,7 +11,7 @@ const headings = [
   'Your preferences are ready',
 ]
 
-function Summary({ preferences }) {
+function Summary({ preferences, recording }) {
   const { language, appearance, writing } = preferences
   return (
     <>
@@ -23,7 +23,7 @@ function Summary({ preferences }) {
         <div><dt>Privacy</dt><dd>History off · Audio retention off</dd></div>
       </dl>
       <ul className="pending-setup">
-        <li><Icon name="micOff" size={17} />Microphone off · Optional test in Settings</li>
+        {!recording && <li><Icon name="micOff" size={17} />Microphone off · Optional test in Settings</li>}
         {features.transcription.model === 'missing' && <li><Icon name="box" size={17} />Speech recognition model not installed</li>}
         {dictationStatus !== 'Available' && <li><Icon name="lock" size={17} />Dictation not available yet</li>}
       </ul>
@@ -31,7 +31,7 @@ function Summary({ preferences }) {
   )
 }
 
-export function Onboarding({ store, setMode }) {
+export function Onboarding({ store, setMode, recording }) {
   const { preferences, busy, error, update, changeSetup } = store
   const step = preferences.onboarding.currentStep
   const last = step === headings.length - 1
@@ -69,7 +69,7 @@ export function Onboarding({ store, setMode }) {
             <ModeChoices mode={preferences.writing.mode} setMode={setMode} />
           </>
         )}
-        {last && <Summary preferences={preferences} />}
+        {last && <Summary preferences={preferences} recording={recording} />}
 
         <footer className="setup-actions">
           {step > 0 && (

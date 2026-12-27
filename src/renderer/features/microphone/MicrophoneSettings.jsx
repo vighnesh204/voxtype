@@ -1,7 +1,7 @@
 import { Dialog } from '../../components/Controls.jsx'
 import { VoiceVisualization } from '../../components/voice/VoiceVisualization.jsx'
 import { microphoneStatus } from '../../../core/features.js'
-import { useMicrophone } from './useMicrophone.js'
+import { useEffect } from 'react'
 
 const feedback = {
   ok: 'Audio captured successfully.',
@@ -18,7 +18,7 @@ const feedback = {
   unsupported: 'This device or runtime does not support the audio test.',
   timeout: 'Microphone access timed out. Retry when ready.',
   pending: 'A previous microphone request is still closing. Wait before retrying.',
-  busy: 'Finish the current preview or test and return to VoxType before starting.',
+  busy: 'Stop any preview and retry with VoxType visible. The recording widget must be able to open.',
   invalid: 'The microphone returned invalid audio. Try another input.',
   processing: 'Audio processing stopped unexpectedly. Try the test again.',
 }
@@ -27,8 +27,8 @@ function duration(seconds) {
   return [Math.floor(seconds / 60), Math.floor(seconds % 60)].map(n => String(n).padStart(2, '0')).join(':')
 }
 
-export function MicrophoneSettings({ previewId }) {
-  const mic = useMicrophone()
+export function MicrophoneSettings({ previewId, mic }) {
+  useEffect(() => () => mic.cancelManual(), [])
   const active = mic.status === 'capturing'
   const open = active || mic.status === 'requesting' || mic.status === 'finalizing'
   const status = mic.opening ? 'Microphone active · Preparing test' : microphoneStatus(mic.status, mic.permission)
@@ -63,7 +63,7 @@ export function MicrophoneSettings({ previewId }) {
           {mic.clipped && ' Clipping detected. Try speaking farther from the microphone.'}
           {(mic.status === 'completed' || mic.reason === 'invalid') && ' Audio discarded.'}</p>}
       </div>
-      {open && (
+      {open && !mic.shortcut && (
         <Dialog title="Microphone test" onClose={mic.cancel}>
           <div className="mic-live" data-energy={Math.round(mic.level * 4)}>
             <VoiceVisualization state={active ? 'capture' : 'idle'} />

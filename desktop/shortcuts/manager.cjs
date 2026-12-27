@@ -2,7 +2,7 @@ const { defaultShortcut, validShortcut } = require('../../src/core/shortcuts.js'
 const { createPreview } = require('../../src/core/preview.js')
 
 // All configuration transactions run inside the preferences service queue.
-function createShortcutManager({ adapter, isReady, canPreview = () => true, notify = () => {}, clock }) {
+function createShortcutManager({ adapter, isReady, recording, canPreview = () => true, notify = () => {}, clock }) {
   let config = defaultShortcut
   let active = null
   let error = null
@@ -14,7 +14,7 @@ function createShortcutManager({ adapter, isReady, canPreview = () => true, noti
 
   function status() {
     return {
-      ...config, revision, registering, error,
+      ...config, ...recording?.authorization(), revision, registering, error,
       registered: active?.key ?? null,
       previewId: preview.id,
     }
@@ -46,7 +46,9 @@ function createShortcutManager({ adapter, isReady, canPreview = () => true, noti
       }
       const ok = adapter.register(key, () => {
         // A pending replacement and stale callbacks cannot activate a session.
-        if (!closed && active === binding && canPreview()) preview.toggle()
+        if (closed || active !== binding) return
+        if (config.behavior === 'record') recording?.toggle()
+        else if (canPreview()) preview.toggle()
       })
       if (ok !== true) {
         error = 'conflict'
@@ -61,12 +63,15 @@ function createShortcutManager({ adapter, isReady, canPreview = () => true, noti
   }
 
   function apply(next, binding) {
+    if (next.behavior !== config.behavior || active !== binding) {
+      recording?.disarm()
+      preview.cancel()
+    }
     config = { ...next }
     const previous = active
     active = binding
     if (previous !== binding) {
       release(previous)
-      preview.cancel()
     }
     publish()
   }
@@ -82,8 +87,15 @@ function createShortcutManager({ adapter, isReady, canPreview = () => true, noti
     apply(saved, saved.enabled ? acquire(saved.activation) : null)
   }
 
-  async function change(next, persist) {
+  async function change(next, persist, consent = false) {
     if (closed || !validShortcut(next)) throw new Error('Invalid shortcut request')
+    const arm = consent && next.behavior === 'record'
+    if (arm && (!active || !recording?.canArm())) {
+      error = 'test'
+      publish()
+      return
+    }
+    if (!next.enabled || next.behavior === 'preview') recording?.disarm()
     error = null
     registering = next.enabled && active?.key !== next.activation
     if (registering) publish()
@@ -103,7 +115,13 @@ function createShortcutManager({ adapter, isReady, canPreview = () => true, noti
       return
     }
     registering = false
-    if (!closed) apply(next, candidate)
+    if (!closed) {
+      apply(next, candidate)
+      if (arm) {
+        recording.arm()
+        publish()
+      }
+    }
   }
 
   function shutdown() {
@@ -113,7 +131,7 @@ function createShortcutManager({ adapter, isReady, canPreview = () => true, noti
     for (const binding of owned) release(binding)
   }
 
-  return { status, restore, change, stop: preview.cancel, shutdown }
+  return { status, restore, change, stop: preview.cancel, shutdown, publish }
 }
 
 module.exports = { createShortcutManager }

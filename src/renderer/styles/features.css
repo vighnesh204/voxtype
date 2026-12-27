@@ -181,6 +181,7 @@ form input, form select { font-weight: normal; }
   gap: var(--s2);
 }
 .shortcut-switch input { accent-color: var(--accent-ink); width: 18px; height: 18px; margin: 0; }
+.shortcut-feedback .shortcut-switch { margin-block: var(--s3) var(--s1); }
 .shortcut-feedback button { margin-top: var(--s2); }
 .shortcut-feedback [role="alert"] { color: var(--danger); }
 .shortcut-active { color: var(--accent-ink); font-weight: var(--bold); }

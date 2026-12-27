@@ -2,7 +2,7 @@ const { defaultShortcut } = require('../../src/core/shortcuts.js')
 
 function createDefaults() {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     shortcuts: { ...defaultShortcut },
     onboarding: { completed: false, currentStep: 0 },
     appearance: { theme: 'system', sidebarCollapsed: false },

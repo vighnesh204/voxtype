@@ -42,6 +42,7 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
   }
 
   function releaseInput(run) {
+    if (run.tick !== undefined) clock.clearTimeout(run.tick)
     for (const handle of run.timers) clock.clearTimeout(handle)
     run.timers.length = 0
     if (run.frame !== undefined) {
@@ -71,20 +72,21 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
       run.context.onstatechange = null
       safely(() => run.context.close())
     }
-    if (run.id) safely(() => bridge.end(run.id))
+    if (run.id) safely(() => bridge.end(run.id, reason))
     onMeter(0, result ? result.count / targetRate : 0)
-    transition('finishAudio', { status, reason, clipped: result?.clipped === true })
+    transition('finishAudio', { status, reason, shortcut: run.shortcut, clipped: result?.clipped === true })
   }
 
   function cancel() {
     if (current) finish(current, 'cancelled', 'cancelled')
   }
 
-  function stop() {
+  function stop(id) {
     const run = current
-    if (!run || state.status !== 'capturing') return
+    if (!run || (id !== undefined && id !== run.id) || state.status !== 'capturing') return
     transition('finalize')
     releaseInput(run)
+    safely(() => bridge.phase?.(run.id, 'finalizing'))
     later(run, 1500, () => finish(run, 'error', 'processing'))
     try {
       run.node.port.postMessage('finish')
@@ -100,7 +102,10 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
         (state.status !== 'finalizing' && data.count !== maxSamples)) {
       return finish(run, 'error', 'processing')
     }
-    if (state.status === 'capturing') transition('finalize')
+    if (state.status === 'capturing') {
+      transition('finalize')
+      safely(() => bridge.phase?.(run.id, 'finalizing'))
+    }
     finish(run, data.outcome === 'invalid' ? 'error' : 'completed', data.outcome, data)
   }
 
@@ -115,14 +120,23 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
           last = time
           run.analyser.getFloatTimeDomainData(samples)
           level = smoothLevel(level, levels(samples).rms)
-          onMeter(level, Math.min(limitSeconds, (clock.performance.now() - run.started) / 1000))
+          const seconds = Math.min(limitSeconds, (clock.performance.now() - run.started) / 1000)
+          if (!run.shortcut) onMeter(level, seconds)
+          if (bridge.level && !run.sending) {
+            run.sending = true
+            Promise.resolve(bridge.level(run.id, level, seconds))
+              .catch(() => finish(run, 'error', 'processing'))
+              .finally(() => { run.sending = false })
+          }
         }
-        run.frame = clock.requestAnimationFrame(tick)
+        if (run.shortcut) run.tick = clock.setTimeout(() => tick(clock.performance.now()), 75)
+        else run.frame = clock.requestAnimationFrame(tick)
       } catch {
         finish(run, 'error', 'processing')
       }
     }
-    run.frame = clock.requestAnimationFrame(tick)
+    if (run.shortcut) tick(clock.performance.now())
+    else run.frame = clock.requestAnimationFrame(tick)
   }
 
   function listen(run, target, type, handler) {
@@ -130,9 +144,12 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
     run.listeners.push(() => target.removeEventListener(type, handler))
   }
 
-  async function start(deviceId = '') {
-    if (current) return
-    const run = { timers: [], listeners: [] }
+  async function start(deviceId = '', shortcutId = null) {
+    if (current) {
+      if (shortcutId) safely(() => bridge.end(shortcutId, 'busy'))
+      return
+    }
+    const run = { timers: [], listeners: [], id: shortcutId, shortcut: Boolean(shortcutId) }
     current = run
     onMeter(0, 0)
     transition('requestAudio')
@@ -141,7 +158,7 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
     if (pendingRequests.has(media)) return fail('pending')
     const timeout = later(run, 10000, () => fail('timeout'))
     try {
-      const id = await bridge.begin()
+      const id = shortcutId ?? await bridge.begin()
       if (current !== run) {
         if (id) safely(() => bridge.end(id))
         return
@@ -163,7 +180,7 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
       if (!track || stream.getTracks().length !== 1 || track.readyState !== 'live') return fail('missing')
       permission = 'granted'
       run.started = clock.performance.now()
-      onState({ status: 'requesting', permission, opening: true })
+      onState({ status: 'requesting', permission, opening: true, shortcut: run.shortcut })
       const opening = later(run, 5000, () => fail('processing'))
       listen(run, track, 'ended', () => fail('disconnected'))
       listen(run, track, 'mute', () => fail('unavailable'))
@@ -193,6 +210,8 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
       run.analyser.connect(run.node)
       clock.clearTimeout(opening)
       transition('capture')
+      if (bridge.phase && !await bridge.phase(run.id, 'capturing')) return fail('processing')
+      if (current !== run || state.status !== 'capturing') return
       const elapsed = clock.performance.now() - run.started
       later(run, warningSeconds * 1000 - elapsed, () => {
         onState({ status: 'capturing', permission, warning: true })
@@ -211,5 +230,9 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
     if (current && (!current.id || current.id === id)) cancel()
   }
 
-  return { start, stop, cancel, interrupt }
+  return {
+    start, stop, cancel, interrupt,
+    cancelManual() { if (current && !current.shortcut) cancel() },
+    get shortcut() { return Boolean(current?.shortcut) },
+  }
 }

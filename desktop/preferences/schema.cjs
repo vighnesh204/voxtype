@@ -57,7 +57,10 @@ function parsePreferences(text) {
     const saved = JSON.parse(text)
     // Upgrade only the exact legacy shape. Never accept an opt-in from v1.
     if (saved?.schemaVersion === 1 && !Object.hasOwn(saved, 'shortcuts')) {
-      return validatePreferences({ ...saved, schemaVersion: 2, shortcuts: { ...defaultShortcut } })
+      return validatePreferences({ ...saved, schemaVersion: 3, shortcuts: { ...defaultShortcut } })
+    }
+    if (saved?.schemaVersion === 2 && exactKeys(saved.shortcuts, ['enabled', 'activation', 'mode'])) {
+      return validatePreferences({ ...saved, schemaVersion: 3, shortcuts: { ...saved.shortcuts, behavior: 'preview' } })
     }
     return validatePreferences(saved)
   } catch (error) {

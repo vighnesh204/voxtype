@@ -2,6 +2,7 @@ import { accelerators, defaultShortcut, shortcutLabel } from '../../../core/shor
 import { previewTimeout } from '../../../core/preview.js'
 
 const messages = {
+  test: 'Complete a successful microphone test and check access before enabling recording.',
   conflict: 'Shortcut unavailable. Another application may be using it. Choose another combination or try again.',
   failed: 'Registration failed. Try again or choose a different shortcut.',
   storage: 'Could not save the change. Check local storage and reload settings before retrying.',
@@ -18,7 +19,7 @@ export function ShortcutSettings({ shortcuts, disabled, temporary, reload }) {
       <div>
         <h2 id="shortcut-heading">Keyboard shortcuts</h2>
         <p id="shortcut-scope">VoxType can respond to this shortcut while you are using other applications. Only the selected shortcut is registered.</p>
-        <p id="shortcut-preview">This shortcut only activates a visual preview. Microphone tests start separately in Settings.</p>
+        <p id="shortcut-preview">Preview only keeps the microphone off. Recording requires a successful audio test and separate approval each time you open VoxType.</p>
       </div>
       <label className="shortcut-switch">
         <input type="checkbox" role="switch" checked={enabled} disabled={locked}
@@ -35,7 +36,23 @@ export function ShortcutSettings({ shortcuts, disabled, temporary, reload }) {
           onClick={() => select(defaultShortcut.activation)}>Restore default shortcut</button>
       </div>
       <div className="shortcut-feedback">
-        <p>Toggle mode · Press once to start and again to stop. Previews end after {previewTimeout / 1000} seconds.</p>
+        <p id="record-consent">When enabled, this shortcut can activate your microphone while you are using other applications. A visible recording widget will appear.</p>
+        <p>Recording uses the last successfully tested input. Audio is discarded after validation.</p>
+        <label className="shortcut-switch">
+          <input type="checkbox" role="switch" checked={shortcuts.behavior === 'record'}
+            aria-describedby="record-consent" disabled={locked || (shortcuts.behavior !== 'record' &&
+              (!registered || !shortcuts.permitted || Boolean(previewId)))}
+            onChange={event => shortcuts.setBehavior(event.target.checked ? 'record' : 'preview')} />
+          Start and stop voice recording
+        </label>
+        <p role="status">{shortcuts.armed ? 'Recording enabled for this run. Press once to start and again to stop.' :
+          shortcuts.behavior === 'record' ? 'Recording paused. Test the microphone, then enable recording for this run.' :
+          'Preview only · Press once to start and again to stop. Previews end after ' + previewTimeout / 1000 + ' seconds.'}</p>
+        {!shortcuts.permitted && <p>{shortcuts.tested ? 'Check Windows microphone access and test again.' :
+          'Complete a microphone test above to unlock recording.'}</p>}
+        {shortcuts.behavior === 'record' && !shortcuts.armed &&
+          <button className="button" disabled={locked || !registered || !shortcuts.permitted}
+            onClick={() => shortcuts.setBehavior('record')}>Enable recording for this run</button>}
         <p role="status" className={registered ? 'shortcut-active' : undefined}>
           {label}{registered && ' · ' + shortcutLabel(registered)}
           {previewId && ' · Shortcut preview active · Microphone off'}

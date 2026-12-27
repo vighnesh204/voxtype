@@ -33,7 +33,7 @@ function setup() {
 test('shortcut IPC exposes only named operations and unregisters its handlers', async () => {
   const { invoke, calls, handlers, cleanup } = setup()
   assert.deepEqual([...handlers.keys()], ['shortcuts:getStatus', 'shortcuts:enable', 'shortcuts:disable',
-    'shortcuts:update', 'shortcuts:stop', 'shortcuts:enterTemporary'])
+    'shortcuts:update', 'shortcuts:stop', 'shortcuts:enterTemporary', 'shortcuts:behavior'])
   assert.equal((await invoke('getStatus')).status.revision, 1)
   await invoke('update', 'Control+Shift+F8')
   await invoke('enable')
@@ -50,6 +50,7 @@ test('shortcut IPC rejects unexpected arguments, oversized data and invalid sess
   const { invoke, calls } = setup()
   for (const args of [
     ['getStatus', true], ['enable', 'Control+Shift+Space'], ['disable', {}], ['enterTemporary', true],
+    ['behavior', 'invalid'], ['behavior', 'record', true], ['behavior', {}],
     ['update'], ['update', 'Control+V'], ['update', 'x'.repeat(1024)],
     ['update', 'Control+Alt+Space', 1], ['update', { activation: 'Control+Shift+F8' }],
     ['stop'], ['stop', null], ['stop', '1'], ['stop', -1], ['stop', 1.1], ['stop', Infinity],
@@ -95,7 +96,7 @@ test('sandbox preload replaces duplicate subscriptions, hides IPC events and cle
       return { contextBridge, ipcRenderer }
     },
   })
-  assert.deepEqual(Object.keys(api).sort(), ['disable', 'enable', 'enterTemporary', 'getStatus', 'stop', 'subscribe', 'update'])
+  assert.deepEqual(Object.keys(api).sort(), ['behavior', 'disable', 'enable', 'enterTemporary', 'getStatus', 'stop', 'subscribe', 'update'])
   const received = []
   const callback = (...args) => received.push(args)
   const old = api.subscribe(callback)

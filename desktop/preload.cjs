@@ -20,7 +20,20 @@ contextBridge.exposeInMainWorld('voxtype', {
     begin: () => navigator.userActivation.isActive && !document.hidden && document.hasFocus()
       ? ipcRenderer.invoke('microphone:begin') : null,
     acquired: id => ipcRenderer.invoke('microphone:acquired', id),
-    end: id => ipcRenderer.invoke('microphone:end', id),
+    phase: (id, phase) => ipcRenderer.invoke('microphone:phase', id, phase),
+    level: (id, level, seconds) => ipcRenderer.invoke('microphone:level', id, level, seconds),
+    end: (id, reason) => reason === undefined ? ipcRenderer.invoke('microphone:end', id)
+      : ipcRenderer.invoke('microphone:end', id, reason),
+    onShortcut(callback) {
+      const handle = (_event, id) => callback(id)
+      ipcRenderer.on('microphone:shortcut', handle)
+      return () => ipcRenderer.removeListener('microphone:shortcut', handle)
+    },
+    onStop(callback) {
+      const handle = (_event, id) => callback(id)
+      ipcRenderer.on('microphone:stop', handle)
+      return () => ipcRenderer.removeListener('microphone:stop', handle)
+    },
     onInterrupt(callback) {
       const handle = (_event, id) => callback(id)
       ipcRenderer.on('microphone:interrupt', handle)
@@ -31,6 +44,8 @@ contextBridge.exposeInMainWorld('voxtype', {
     getStatus: () => ipcRenderer.invoke('shortcuts:getStatus'),
     enable: () => ipcRenderer.invoke('shortcuts:enable'),
     disable: () => ipcRenderer.invoke('shortcuts:disable'),
+    behavior: value => value === 'record' && (!navigator.userActivation.isActive || document.hidden || !document.hasFocus())
+      ? Promise.resolve({ ok: false, code: 'denied' }) : ipcRenderer.invoke('shortcuts:behavior', value),
     update: activation => ipcRenderer.invoke('shortcuts:update', activation),
     stop: id => ipcRenderer.invoke('shortcuts:stop', id),
     enterTemporary: () => ipcRenderer.invoke('shortcuts:enterTemporary'),

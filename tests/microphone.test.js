@@ -112,6 +112,39 @@ test('explicit start uses only the chosen microphone and limits meter updates, S
   f.released()
 })
 
+test('shortcut uses the tested input, one level request at a time and ID-scoped controls', async () => {
+  const f = fixture()
+  const phases = []
+  const levels = []
+  const pending = Promise.withResolvers()
+  f.bridge.begin = () => assert.fail('shortcut already has its own session')
+  f.bridge.acquired = async id => id === 1
+  f.bridge.phase = (...args) => { phases.push(args); return true }
+  f.bridge.level = (...args) => { levels.push(args); return pending.promise }
+  await f.start('tested', 1)
+  assert.deepEqual(f.requests, [{ audio: { deviceId: { exact: 'tested' } }, video: false }])
+  f.cancelManual()
+  f.interrupt(2)
+  f.stop(2)
+  f.tick(75)
+  f.tick(75)
+  assert.equal(f.track.stops, 0)
+  assert.equal(levels.length, 1)
+  assert.equal(levels[0].length, 3)
+  assert.ok(levels[0][1] > 0 && levels[0][1] <= 1)
+  pending.resolve(true)
+  await new Promise(resolve => setImmediate(resolve))
+  f.tick(75)
+  assert.equal(levels[1][2], 0.225)
+  f.stop(1)
+  f.stop(1)
+  assert.deepEqual(phases, [[1, 'capturing'], [1, 'finalizing']])
+  assert.equal(f.track.stops, 1)
+  f.node.port.onmessage({ data: summary })
+  assert.equal(f.last().shortcut, true)
+  f.released()
+})
+
 test('input enumeration filters outputs and handles hidden labels without starting capture', async () => {
   const f = fixture()
   f.media.enumerateDevices = async () => [
