@@ -60,7 +60,7 @@ export function AppShell() {
       return <Onboarding store={store} setMode={setMode} recording={recording} />
     }
     switch (section) {
-      case 'home': return <Home mode={mode} setMode={setMode} restart={restart} setupDisabled={setupDisabled}
+      case 'home': return <Home mode={mode} mic={mic} setMode={setMode} restart={restart} setupDisabled={setupDisabled}
         shortcuts={shortcuts} navigate={setPage} recording={recording} />
       case 'history': return <History navigate={setPage} />
       case 'dictionary': return <Dictionary />

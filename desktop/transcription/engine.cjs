@@ -1,9 +1,6 @@
-const path = require('node:path')
+const { resources, inspectRuntime, approvedInventory } = require('./runtime.cjs')
 const { speechModels } = require('../../src/core/transcription/catalog.js')
 
-// Planned locations only. No discovery, file checks or execution in 13A.
-const root = path.resolve(__dirname, '../../.voxtype-runtime/whisper')
-const resources = Object.freeze({ bin: path.join(root, 'bin'), models: path.join(root, 'models') })
 
 /**
  * SpeechEngine adapters are trusted main-side dependencies, never IPC input.
@@ -16,6 +13,9 @@ const resources = Object.freeze({ bin: path.join(root, 'bin'), models: path.join
  * The coordinator owns the deadline, validates replies and erases PCM.
  */
 function createWhisperAdapter() {
+  if (approvedInventory) {
+    return require('./cli.cjs').createCli(inspectRuntime, require('node:child_process').spawn)
+  }
   function unavailable() { throw new Error('engine-unavailable') }
   return Object.freeze({
     getStatus: () => ({ engineInstalled: false }),
@@ -26,8 +26,7 @@ function createWhisperAdapter() {
   })
 }
 
-// Only the trusted adapter can supply verification evidence. A future adapter
-// must verify provenance, integrity and compatibility before asserting these.
+// Only the trusted adapter can supply verification evidence.
 function readiness(report, modelId) {
   const model = speechModels.find(item => item.id === modelId)
   if (!model) return 'incompatible'

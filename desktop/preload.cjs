@@ -27,6 +27,18 @@ contextBridge.exposeInMainWorld('voxtype', {
     getStatus: () => ipcRenderer.invoke('transcription:getStatus'),
   },
   microphone: {
+    beginDictation: () => navigator.userActivation.isActive && !document.hidden && document.hasFocus()
+      ? ipcRenderer.invoke('microphone:beginDictation') : null,
+    submit(id, pcm) {
+      if (!Number.isSafeInteger(id) || !(pcm instanceof Float32Array) || !pcm.length ||
+          pcm.length > 1440000 || pcm.buffer.byteLength !== pcm.byteLength) return false
+      try { return ipcRenderer.invoke('microphone:submit', id, pcm) } finally { pcm.fill(0) }
+    },
+    onProgress(callback) {
+      const handle = (_event, id, phase) => callback(id, phase)
+      ipcRenderer.on('microphone:progress', handle)
+      return () => ipcRenderer.removeListener('microphone:progress', handle)
+    },
     begin: () => navigator.userActivation.isActive && !document.hidden && document.hasFocus()
       ? ipcRenderer.invoke('microphone:begin') : null,
     acquired: id => ipcRenderer.invoke('microphone:acquired', id),

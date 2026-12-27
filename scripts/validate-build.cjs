@@ -134,7 +134,7 @@ function validateBuild(root = project) {
       for (const file of ['schema', 'service', 'ipc']) inspect('desktop/dictionary/' + file + '.cjs')
     }
     if (inspect('desktop/transcription', true)) {
-      for (const file of ['engine', 'coordinator', 'validation', 'ipc']) {
+      for (const file of ['engine', 'coordinator', 'validation', 'ipc', 'cli', 'runtime', 'dictation', 'format-worker']) {
         const relative = 'desktop/transcription/' + file + '.cjs'
         if (inspect(relative)) checkContents(relative, fs.readFileSync(path.join(root, relative), 'utf8'), errors)
       }

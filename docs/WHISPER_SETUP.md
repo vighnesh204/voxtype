@@ -1,6 +1,71 @@
 # VoxType offline speech compatibility and safety review
 
-Episode 13B Parts 1 and 2 · 27 December 2026 · Windows x64 · Research only
+## Sprint 01 · Current decision
+
+**Download HOLD by user choice. Execution and real inference blocked.**
+This section supersedes earlier candidate decisions below. There was no
+archive, model, DLL or executable transfer. No artifact bytes, signatures,
+dependencies, process output or performance were measured.
+
+### Evidence resolving the previous release question
+
+The [official latest release API](https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest)
+reports v1.9.6 at 96ec4d9 with an empty assets array. Its notes expressly
+point to [nightly b5907](https://github.com/ggml-org/whisper.cpp/releases/tag/b5907)
+at **5eaee0c**. This is a distinct build. The [subsequent change](https://github.com/ggml-org/whisper.cpp/commit/96ec4d9823e9d0211944172da35f9f29134af990)
+reverts a build configuration change. The [tagged loader](https://github.com/ggml-org/whisper.cpp/blob/b5907/src/whisper.cpp#L1741-L1759)
+checks the tensor type range before lookup, addressing the specific missing
+check that excluded v1.9.2. This evidence does not certify any binary.
+Exclude the server and review the [offset advisory](https://github.com/advisories/GHSA-wvfj-wp4h-3vf2)
+against the shared encoder before execution. No offset or duration arguments
+are accepted from the dashboard.
+
+| Proposed resource | Published size | SHA-256 |
+| --- | --- | --- |
+| [b5907 whisper-bin-x64.zip](https://github.com/ggml-org/whisper.cpp/releases/expanded_assets/b5907) | 8.74 MB rounded, exact count unresolved | `ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b` |
+| [ggml-tiny-q5_1.bin](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-tiny-q5_1.bin) | 32.2 MB, previously recorded 32,152,673 bytes | `818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7` |
+
+Estimated total about 41 MB. Pin model revision
+`5359861c739e955e79d9a303bcbc70fb988958b1`. The current public model page
+confirmed the digest. Recheck the pinned revision and exact bytes before
+acquisition. Public metadata needed no credentials. Asset transfer and
+redirect behavior remain untested. Retain [engine MIT notices](https://github.com/ggml-org/whisper.cpp/blob/b5907/LICENSE)
+and [model license](https://huggingface.co/ggerganov/whisper.cpp), and
+inventory third-party licenses before considering redistribution.
+
+The [Windows build workflow](https://github.com/ggml-org/whisper.cpp/blob/b5907/.github/workflows/release.yml#L159-L179)
+uses shared libraries, dynamic GGML backends, CPU variants and SDL staging.
+The workflow cannot establish the final EXE/DLL inventory or minimum CPU.
+The [WASM target](https://github.com/ggml-org/whisper.cpp/blob/v1.9.6/examples/whisper.wasm/CMakeLists.txt#L28-L38)
+uses pthreads and 512 MB initial linear memory with growth to 2000 MB.
+These are build settings, not measured resident memory. No independently
+pinned complete WASM distribution was established. The native candidate
+allows a private child with immediate release and warrants review first.
+
+### Gates for any future work
+
+1. Obtain fresh approval for exact sources, sizes and destinations. Resolve
+   the ZIP byte count using official metadata. Allow only reviewed HTTPS
+   redirects from the official GitHub release and pinned Hugging Face source.
+   Never forward credentials or accept alternate mirrors.
+2. Only after approval, stage privately within the ignored project runtime.
+   Verify sizes and independent digests before inspecting the archive.
+   Reject traversal, absolute or device names, streams, duplicate paths,
+   oversized expansion, links and junctions. Inspect PE architecture,
+   signatures, normal and delayed imports, CPU plugins, VC/OpenMP needs and
+   DLL search behavior. Reject system installation requirements. Keep only
+   approved CLI dependencies under `.voxtype-runtime/whisper/bin/` and the
+   pinned model under `.voxtype-runtime/whisper/models/`. No ZIP belongs
+   in the final executable directory. No download or extraction tool runs here.
+3. Report verified inventory, limitations, memory estimates and proposed
+   behavior for separate execution approval. Resolve replacement races
+   between hashing and loading, DLL search isolation and process containment
+   before activating any inventory. The static verifier alone cannot ensure
+   those properties. No configuration, path argument or file enables execution.
+4. Follow the [offline verification procedure](SPEECH_RECOGNITION.md).
+   Live microphone testing requires additional explicit authorization.
+
+## Historical review · Episode 13B Parts 1 and 2 · 27 December 2026
 
 ## Episode 13B Part 2 · Decision superseding Part 1
 

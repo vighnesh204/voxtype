@@ -193,6 +193,11 @@ form input, form select { font-weight: normal; }
 .model small { color: var(--accent-ink); }
 .model .recommended { color: var(--accent-ink); font-weight: var(--bold); }
 .speech-preview { flex-wrap: wrap; }
+.home .speech-preview { margin-top: var(--s3); justify-content: center; max-width: 100%; }
+.home .speech-preview:has(.speech-review) { width: min(100%, 40rem); border-radius: var(--radius); }
+.speech-review { width: 100%; min-width: 0; text-align: left; }
+.speech-review textarea { width: 100%; }
+.speech-review .transcript { max-height: 9rem; overflow: auto; }
 .speech-preview strong { color: var(--ink); }
 .speech-preview p { margin-top: var(--s1); }
 .speech-preview .transcript { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }

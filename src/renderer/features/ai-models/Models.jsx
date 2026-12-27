@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { defaultModelId, speechModels } from '../../../core/transcription/catalog.js'
+import { speechModels } from '../../../core/transcription/catalog.js'
 import { PageHeader } from '../../components/Controls.jsx'
 import { Icon } from '../../components/Icon.jsx'
 import { TranscriptionPreview } from '../transcription/TranscriptionPreview.jsx'
@@ -10,7 +10,7 @@ function ModelRow({ name, description, recommended, multilingual, installed, ver
       <div>
         <h3>{name}{multilingual && ' · Multilingual'}</h3>
         <p>{description}</p>
-        {recommended && <small className="recommended">Recommended for mixed Hindi and English</small>}
+        {recommended && <small className="recommended">Initial CPU candidate · Accuracy unverified</small>}
       </div>
       <span className="badge">{!installed ? 'Not installed' : verified ? 'Verified' : 'Verification required'}</span>
       <button className="button" disabled aria-label={'Download ' + name} aria-describedby="download-note">
@@ -39,14 +39,16 @@ export function Models() {
   return (
     <div className="page">
       <PageHeader title="AI Models" description="Speech models turn recorded audio into text. VoxType is designed to process it locally, without an account or API key." />
-      <TranscriptionPreview phase={status === 'checking' ? 'checking' : 'error'} code={status} />
+      <TranscriptionPreview phase={['checking', 'ready'].includes(status) ? status : 'error'} code={status} />
       <section className="model-group" aria-labelledby="speech-models">
         <h2 id="speech-models">Planned speech models</h2>
         <p id="download-note">Downloads and installation are unavailable in this build.</p>
         <ul>
           {speechModels.map(model => (
             <ModelRow key={model.id} {...model} description={model.intendedUse}
-              recommended={model.id === defaultModelId} />
+              recommended={model.id === 'whisper-tiny'}
+              installed={model.id === 'whisper-tiny' && ['ready', 'verification-required'].includes(status)}
+              verified={model.id === 'whisper-tiny' && status === 'ready'} />
           ))}
         </ul>
       </section>

@@ -231,19 +231,25 @@ an outcome, sample count and clipping flag. Cancellation skips validation.
 VoxType provides no playback, audio files, audio history, audio logs or
 uploads. No model or recognizer is included.
 
-## Offline speech recognition foundation
+## Offline speech recognition
 
-Episode 13A adds a main-process speech adapter contract and a single-request
-coordinator with PCM validation, cancellation, deadlines and bounded result
-validation. Only automated tests inject a synthetic engine. The production
-adapter always reports the engine unavailable. Recording still validates
-and discards audio in the worklet. No microphone permissions have changed.
+**Sprint 01 — Download on hold. Real inference unavailable.** Home and AI
+Models check readiness without launching a program. The initial CPU candidate
+is whisper.cpp b5907 with multilingual Tiny Q5_1 and two threads. The approved
+Windows file inventory is deliberately empty. Installing files by hand cannot
+enable this build. See [resource evidence and approval gates](docs/WHISPER_SETUP.md).
 
-**AI Models** shows Tiny, Base and Small multilingual candidates. Base is
-the proposed default for mixed Hindi and English. No account or API key is
-needed. The dashboard can request only a readiness label through
-`window.voxtype.transcription.getStatus()`. The widget has no speech API.
-The preview can display validated plain text when a future engine is enabled.
+The Home dictation path requires a ready engine and a separate explicit
+user action. It accepts one validated clip, runs local recognition, applies
+the saved dictionary and selected formatting mode once and returns original
+and editable text. Clear or leave Home to discard the review. Retry records
+a new clip. No history, automatic insertion, playback or transcript file.
+Professional rewriting stays unavailable. Settings tests and existing shortcut
+recordings still discard audio. Their consent does not authorize transcription.
+
+Only synthetic tests have exercised the pipe protocol and review pipeline.
+English and Hindi hints are planned. Automatic detection for Hinglish does
+not guarantee accurate mixed-language recognition or Roman script.
 
 The project-local `.voxtype-runtime/` directory is reserved and Git-ignored.
 Placing files there cannot activate an engine. See the
@@ -484,9 +490,9 @@ language, shell or Markdown construct. Ambiguous text may be left unchanged.
 Use code fences for unfamiliar commands. A new phrase exposed by cleanup or
 a multiword replacement can match on a later independent call. Always format
 from the original when comparing modes. There is no universal idempotency
-guarantee. A future speech pipeline can pass one finalized transcript and a
-session snapshot to this API. Inference and speech integration remain disabled
-pending verification in deferred Episodes 13C and 14. Professional AI rewriting
+guarantee. The gated speech pipeline passes one finalized transcript and a
+session snapshot to this API. Live inference remains disabled pending approval
+and verification. Professional AI rewriting
 is unavailable.
 
 ### Manual formatting checks
@@ -596,7 +602,7 @@ npm run build
 node scripts/validate-build.cjs
 ```
 
-Episode 19 passed 309/309 tests, including the previous 239 cases.
+Sprint 01 passed 334/334 tests, including the previous 309 cases.
 Vite transformed 65 modules. Static validation passed for both HTML entries,
 their local JS, module preload and CSS
 references, the worklet URL and processor, Electron entry files, unexpected output and common private-data
@@ -621,7 +627,7 @@ After installation and a build, disconnect from the network and run `npm start`.
    restart and check reduced motion if already enabled.
 4. Select a writing mode and check Home and Settings reflect it. In AI Models
    check that the engine is unavailable, all three speech candidates are
-   multilingual, Base is recommended and all four downloads are disabled.
+   multilingual, Tiny is the initial CPU candidate and all four downloads are disabled.
    Verify that no transcript, file picker or permission prompt appears.
 5. In Dictionary add “use effect” → “useEffect”, search for it, edit, cancel
    deletion and restart. Confirm the saved entry persists, then delete it.

@@ -4,6 +4,7 @@ import { createMicrophone, listInputs } from './microphoneService.js'
 
 export function useMicrophone() {
   const service = useRef(null)
+  const [speech, setSpeech] = useState({ phase: 'idle' })
   const [state, setState] = useState({ status: 'idle', permission: 'unknown' })
   const [meter, setMeter] = useState({ level: 0, seconds: 0 })
   const [devices, setDevices] = useState([])
@@ -32,13 +33,15 @@ export function useMicrophone() {
     const controller = createMicrophone({
       bridge, media: navigator.mediaDevices, workletURL,
       createContext: () => new AudioContext(),
-      createNode: context => new AudioWorkletNode(context, 'voxtype-capture', {
+      onSpeech: next => { if (mounted) setSpeech(next) },
+      createNode: (context, dictation) => new AudioWorkletNode(context, 'voxtype-capture', {
+        processorOptions: { dictation },
         numberOfInputs: 1, numberOfOutputs: 0,
       }),
       onState(next) {
         if (!mounted) return
         setState({ ...next, shortcut: next.shortcut ?? controller.shortcut })
-        if (!next.shortcut && next.reason === 'ok') testedInput.current = selection.current
+        if (!next.shortcut && !next.dictation && next.reason === 'ok') testedInput.current = selection.current
         // Labels can become available only once an explicit test opens the stream.
         if (next.opening && !next.shortcut) refresh()
       },
@@ -47,12 +50,13 @@ export function useMicrophone() {
       },
     })
     service.current = controller
+    const removeProgress = bridge.onProgress(controller.progress)
     const unsubscribe = bridge.onInterrupt(controller.interrupt)
     const removeStop = bridge.onStop(controller.stop)
     const removeShortcut = bridge.onShortcut(id => controller.start(testedInput.current, id))
     const visibility = () => { if (document.hidden) controller.cancelManual() }
     const escape = event => {
-      if (event.key === 'Escape' && controller.shortcut) controller.cancel()
+      if (event.key === 'Escape' && (controller.shortcut || controller.dictation)) controller.cancel()
     }
     window.addEventListener('keydown', escape)
     document.addEventListener('visibilitychange', visibility)
@@ -63,6 +67,7 @@ export function useMicrophone() {
       service.current = null
       controller.cancel()
       unsubscribe()
+      removeProgress()
       removeShortcut()
       window.removeEventListener('keydown', escape)
       removeStop()
@@ -73,6 +78,14 @@ export function useMicrophone() {
 
   return {
     ...state, ...meter, devices, selected, refresh, message,
+    speech,
+    dictate(event) {
+      if (event.isTrusted && !document.hidden) service.current?.start(selected, null, true)
+    },
+    clearSpeech() {
+      if (service.current?.dictation) service.current.cancel()
+      setSpeech({ phase: 'idle' })
+    },
     select(value) {
       selection.current = value
       setSelected(value)

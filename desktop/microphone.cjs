@@ -1,11 +1,12 @@
 const { trustedFrame } = require('./preferences/ipc.cjs')
+const { maxSamples } = require('../src/core/audio/analysis.js')
 
 const results = new Set(['ok', 'silent', 'short', 'empty', 'invalid', 'denied', 'missing',
   'unavailable', 'disconnected', 'constraints', 'changed', 'timeout', 'processing',
   'unsupported', 'busy', 'pending', 'cancelled'])
 
 // Main owns authorization and session identity. Only the dashboard owns a stream.
-function installMicrophone({ ipcMain, session, window, entryURL, previewActive, widget,
+function installMicrophone({ ipcMain, session, window, entryURL, previewActive, widget, dictation,
   permissionGranted = () => false, notify = () => {}, clock = globalThis }) {
   const contents = window.webContents
   let sequence = 0
@@ -57,6 +58,7 @@ function installMicrophone({ ipcMain, session, window, entryURL, previewActive, 
     if (!current) return
     const run = current
     current = null
+    run.controller?.abort()
     clock.clearTimeout(run.deadline)
     clock.clearTimeout(run.abort)
     if (run.shortcut && !contents.isDestroyed()) contents.setBackgroundThrottling(true)
@@ -68,6 +70,7 @@ function installMicrophone({ ipcMain, session, window, entryURL, previewActive, 
     if (!run || run.interrupted) return
     run.interrupted = true
     run.expires = 0
+    if (run.phase === 'processing' || run.phase === 'preflight') return reset()
     // Keep a healthy indicator visible until the owner confirms track release.
     if (!run.dispatched || !documentReady()) return reset()
     // A wedged capture owner cannot be trusted to release tracks. Closing its
@@ -90,10 +93,22 @@ function installMicrophone({ ipcMain, session, window, entryURL, previewActive, 
     try { contents.send('microphone:stop', id) } catch { interrupt() }
   }
 
-  async function begin(shortcut) {
+  async function begin(shortcut, dictate = false) {
     if (current || previewActive() || !documentReady()) return null
     const run = { id: ++sequence, frame: contents.mainFrame, shortcut, phase: 'requesting', expires: 0 }
     current = run
+    if (dictate) {
+      run.phase = 'preflight'
+      run.deadline = clock.setTimeout(interrupt, 9000)
+      try { run.settings = await dictation.prepare() } catch { /* Fail closed. */ }
+      if (current !== run) return null
+      clock.clearTimeout(run.deadline)
+      if (!run.settings || !documentReady() || !window.isFocused() || !window.isVisible() || window.isMinimized()) {
+        reset()
+        return null
+      }
+      run.phase = 'requesting'
+    }
     const shown = await widget.open(run.id)
     if (current !== run) return null
     if (!shown || !visible() || (shortcut && !permitted())) {
@@ -164,6 +179,35 @@ function installMicrophone({ ipcMain, session, window, entryURL, previewActive, 
     if (args.length || !window.isVisible() || window.isMinimized() || !window.isFocused()) return null
     return begin(false)
   })
+  handle('beginDictation', (...args) => {
+    if (!dictation || args.length || !window.isVisible() || window.isMinimized() || !window.isFocused()) return null
+    return begin(false, true)
+  })
+  handle('submit', async (...args) => {
+    const [id, pcm] = args
+    const run = current
+    try {
+      if (args.length !== 2 || !run?.settings || run.id !== id || run.phase !== 'finalizing' ||
+          run.interrupted || !visible() || run.frame !== contents.mainFrame ||
+          !(pcm instanceof Float32Array) || !pcm.length || pcm.length > maxSamples ||
+          pcm.buffer.byteLength !== pcm.byteLength) return false
+      run.phase = 'processing'
+      run.controller = new AbortController()
+      clock.clearTimeout(run.deadline)
+      widget.finish(id, 'cancelled')
+      try {
+        const answer = await dictation.submit(id, pcm, run.settings, run.controller.signal)
+        if (current !== run || !documentReady() || run.frame !== contents.mainFrame) return { phase: 'cancelled' }
+        return answer
+      } catch {
+        return { phase: 'error', code: 'processing-failed' }
+      } finally {
+        if (current === run) reset()
+      }
+    } finally {
+      if (pcm instanceof Float32Array && !pcm.buffer.detached && pcm.length <= maxSamples) pcm.fill(0)
+    }
+  })
   handle('acquired', (...args) => {
     if (args.length !== 1 || !current || current.id !== args[0] || current.expires <= now() ||
         (!current.checked && !current.requested) || current.frame !== contents.mainFrame ||
@@ -201,7 +245,7 @@ function installMicrophone({ ipcMain, session, window, entryURL, previewActive, 
     const [id, reason = 'cancelled'] = args
     if (!current || current.id !== id || args.length > 2 || !results.has(reason)) return false
     const success = reason === 'ok' && current.phase === 'finalizing' && !current.interrupted
-    if (!current.shortcut && success) tested = true
+    if (!current.shortcut && !current.settings && success) tested = true
     if (!['ok', 'cancelled', 'short', 'empty', 'silent'].includes(reason)) tested = armed = false
     reset(current.interrupted ? 'cancelled' : reason === 'ok' && !success ? 'processing' : reason)
     notify()

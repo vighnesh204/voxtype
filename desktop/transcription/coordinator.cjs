@@ -7,9 +7,9 @@ function cleanup(action) {
   try { Promise.resolve(action()).catch(() => {}) } catch { /* Never surface adapter exceptions. */ }
 }
 
-// Internal, one-shot handoff from a finalized recording. No renderer can submit
-// audio in 13A. Session IDs come from the main recording coordinator in order.
-function createTranscription({ engine = createWhisperAdapter(), timeoutMs = 30000, clock = globalThis } = {}) {
+// Only the main recording coordinator can authorize a finalized session.
+function createTranscription({ engine = createWhisperAdapter(), timeoutMs = 30000, clock = globalThis,
+  modelId = defaultModelId, progress = () => {} } = {}) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300000) {
     throw new RangeError('Invalid transcription timeout')
   }
@@ -23,9 +23,9 @@ function createTranscription({ engine = createWhisperAdapter(), timeoutMs = 3000
     if (disposed) return 'error'
     if (active) return 'busy'
     try {
-      const report = await engine.getStatus({ modelId: defaultModelId })
+      const report = await engine.getStatus({ modelId })
       if (disposed) return 'error'
-      return active ? 'busy' : readiness(report, defaultModelId)
+      return active ? 'busy' : readiness(report, modelId)
     } catch { return 'error' }
   }
 
@@ -83,6 +83,8 @@ function createTranscription({ engine = createWhisperAdapter(), timeoutMs = 3000
       if (!live(run)) return
 
       state.phase = 'transcribing'
+      progress(run.context.sessionId, state.phase)
+      if (!live(run)) return
       failure = 'processing-failed'
       const audioMs = Math.ceil(run.pcm.length * 1000 / targetRate)
       const reply = await engine.transcribe({

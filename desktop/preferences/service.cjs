@@ -61,6 +61,7 @@ function createPreferencesService(storage, shortcuts) {
 
   return {
     get,
+    snapshot: () => current && structuredClone(current),
     configureShortcut,
     enterTemporary: () => enqueue(() => {
       current = undefined

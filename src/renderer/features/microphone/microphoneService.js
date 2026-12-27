@@ -23,7 +23,7 @@ function stopTracks(stream) {
 }
 
 export function createMicrophone({ media, bridge, createContext, createNode, workletURL,
-  onState, onMeter, clock = window }) {
+  onState, onMeter, onSpeech = () => {}, clock = window }) {
   let state = initialSession
   let current = null
   let permission = 'unknown'
@@ -57,9 +57,7 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
     run.source = run.analyser = null
   }
 
-  function finish(run, status, reason, result) {
-    if (run !== current) return
-    current = null
+  function closeCapture(run) {
     releaseInput(run)
     if (run.node) {
       run.node.port.onmessage = null
@@ -72,9 +70,18 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
       run.context.onstatechange = null
       safely(() => run.context.close())
     }
+    run.node = run.context = null
+  }
+
+  function finish(run, status, reason, result, response) {
+    if (run !== current) return
+    current = null
+    closeCapture(run)
     if (run.id) safely(() => bridge.end(run.id, reason))
     onMeter(0, result ? result.count / targetRate : 0)
-    transition('finishAudio', { status, reason, shortcut: run.shortcut, clipped: result?.clipped === true })
+    transition('finishAudio', { status, reason, shortcut: run.shortcut, dictation: run.dictation, clipped: result?.clipped === true })
+    if (run.dictation) onSpeech(response ?? (status === 'cancelled'
+      ? { phase: 'cancelled' } : { phase: 'error', code: reason }))
   }
 
   function cancel() {
@@ -95,8 +102,30 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
     }
   }
 
+  async function submit(run, data) {
+    run.processing = true
+    closeCapture(run)
+    onSpeech({ phase: 'processing' })
+    try {
+      if (!(data.pcm instanceof Float32Array) || data.pcm.length !== data.count ||
+          data.pcm.byteLength !== data.pcm.buffer.byteLength) throw Error()
+      // receive() clears the renderer view as soon as the synchronous IPC copy returns.
+      const reply = await bridge.submit(run.id, data.pcm)
+      if (!['completed', 'cancelled', 'error'].includes(reply?.phase)) throw Error()
+      finish(run, reply.phase, reply.phase === 'completed' ? 'ok' : 'cancelled', data, reply)
+    } catch { finish(run, 'error', 'processing') }
+  }
+
   function receive(run, data) {
-    if (current !== run) return
+    try {
+      if (current !== run || run.processing) return
+      receiveSummary(run, data)
+    } finally {
+      if (data?.pcm instanceof Float32Array) data.pcm.fill(0)
+    }
+  }
+
+  function receiveSummary(run, data) {
     if (!outcomes.includes(data?.outcome) || !Number.isSafeInteger(data.count) ||
         data.count < 0 || data.count > maxSamples || typeof data.clipped !== 'boolean' ||
         (state.status !== 'finalizing' && data.count !== maxSamples)) {
@@ -106,6 +135,7 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
       transition('finalize')
       safely(() => bridge.phase?.(run.id, 'finalizing'))
     }
+    if (run.dictation && data.outcome === 'ok') return submit(run, data)
     finish(run, data.outcome === 'invalid' ? 'error' : 'completed', data.outcome, data)
   }
 
@@ -144,13 +174,14 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
     run.listeners.push(() => target.removeEventListener(type, handler))
   }
 
-  async function start(deviceId = '', shortcutId = null) {
+  async function start(deviceId = '', shortcutId = null, dictation = false) {
     if (current) {
       if (shortcutId) safely(() => bridge.end(shortcutId, 'busy'))
       return
     }
-    const run = { timers: [], listeners: [], id: shortcutId, shortcut: Boolean(shortcutId) }
+    const run = { timers: [], listeners: [], id: shortcutId, shortcut: Boolean(shortcutId), dictation: dictation && !shortcutId }
     current = run
+    if (run.dictation) onSpeech({ phase: 'requesting' })
     onMeter(0, 0)
     transition('requestAudio')
     const fail = reason => finish(run, 'error', reason)
@@ -158,7 +189,7 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
     if (pendingRequests.has(media)) return fail('pending')
     const timeout = later(run, 10000, () => fail('timeout'))
     try {
-      const id = shortcutId ?? await bridge.begin()
+      const id = shortcutId ?? await (run.dictation ? bridge.beginDictation() : bridge.begin())
       if (current !== run) {
         if (id) safely(() => bridge.end(id))
         return
@@ -200,7 +231,7 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
       await context.audioWorklet.addModule(workletURL)
       if (current !== run) return
       if (track.readyState !== 'live' || track.muted) return fail('disconnected')
-      run.node = createNode(context)
+      run.node = createNode(context, run.dictation)
       run.node.onprocessorerror = () => fail('processing')
       run.node.port.onmessage = event => receive(run, event.data)
       run.source = context.createMediaStreamSource(stream)
@@ -210,6 +241,7 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
       run.analyser.connect(run.node)
       clock.clearTimeout(opening)
       transition('capture')
+      if (run.dictation) onSpeech({ phase: 'recording' })
       if (bridge.phase && !await bridge.phase(run.id, 'capturing')) return fail('processing')
       if (current !== run || state.status !== 'capturing') return
       const elapsed = clock.performance.now() - run.started
@@ -232,6 +264,10 @@ export function createMicrophone({ media, bridge, createContext, createNode, wor
 
   return {
     start, stop, cancel, interrupt,
+    progress(id, phase) {
+      if (current?.processing && current.id === id && ['transcribing', 'formatting'].includes(phase)) onSpeech({ phase })
+    },
+    get dictation() { return Boolean(current?.dictation) },
     cancelManual() { if (current && !current.shortcut) cancel() },
     get shortcut() { return Boolean(current?.shortcut) },
   }

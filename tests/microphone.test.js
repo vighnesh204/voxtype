@@ -7,7 +7,7 @@ import { microphoneStatus } from '../src/core/features.js'
 
 const summary = { outcome: 'ok', count: 16000, clipped: false }
 
-function fixture() {
+function fixture(onSpeech) {
   let now = 0
   let serial = 0
   const timers = new Map()
@@ -64,7 +64,7 @@ function fixture() {
     createAnalyser: () => analyser, createMediaStreamSource: () => source,
   }
   const service = createMicrophone({
-    clock, media, bridge, createContext: () => context, createNode: () => node, workletURL: 'local.js',
+    clock, media, bridge, onSpeech, createContext: () => context, createNode: () => node, workletURL: 'local.js',
     onState: state => states.push(state), onMeter: (level, seconds) => meter.push({ level, seconds }),
   })
   function released() {
@@ -84,6 +84,30 @@ function fixture() {
   return { ...service, bridge, track, stream, media, source, analyser, context, node, tick, states, meter,
     requests, ends, timers, released, last: () => states.at(-1) }
 }
+
+test('dictation releases tracks before submission and ignores cancelled replies', async () => {
+  const events = []
+  const f = fixture(next => events.push(next))
+  const pending = Promise.withResolvers()
+  f.bridge.beginDictation = f.bridge.begin
+  let submitted = false
+  f.bridge.submit = (id, pcm) => {
+    submitted = id === 1 && pcm[0] > 0 && f.track.stops === 1 && f.context.state === 'closed'
+    return pending.promise
+  }
+  await f.start('', null, true)
+  f.stop()
+  const pcm = new Float32Array(16000).fill(0.1)
+  f.node.port.onmessage({ data: { ...summary, pcm } })
+  assert.equal(submitted, true)
+  assert.ok(pcm.every(value => value === 0))
+  f.progress(1, 'transcribing')
+  f.cancel()
+  pending.resolve({ phase: 'completed', result: { text: 'stale' } })
+  await pending.promise
+  assert.deepEqual(events.map(e => e.phase), ['requesting', 'recording', 'processing', 'transcribing', 'cancelled'])
+  f.released()
+})
 
 test('explicit start uses only the chosen microphone and limits meter updates, Stop finalizes once', async () => {
   const f = fixture()

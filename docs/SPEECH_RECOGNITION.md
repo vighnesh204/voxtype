@@ -1,34 +1,31 @@
 # Offline speech recognition
 
-## What works in Episode 13A
+## Sprint 01 status
 
-VoxType can report that its local speech engine is unavailable. AI Models
-lists proposed multilingual candidates. The production adapter cannot
-initialize or run inference, even if someone puts files in the runtime
-directory. There is no download, import, command runner or network service.
-No accuracy, latency or resource-use measurements have been made.
+**Real recognition is unavailable.** The user put downloads on hold.
+No native executable, model, DLL or archive was downloaded or run. The
+production adapter has no approved inventory and reports engine unavailable.
+The tests exercise simulated pipes and synthetic PCM, including actual Node
+worker formatting. They cannot establish recognition accuracy, Windows
+compatibility or end-to-end Electron behavior.
 
-The request coordinator, validators and preview component are implemented.
-Only Node tests inject a working synthetic adapter. The feature registry
-marks the catalog available and transcription planned. Dictation stays
-unavailable.
+### Authorization and data flow
 
-### Current production paths
+Home and AI Models read a fixed readiness label. Only a trusted foreground
+dashboard can start a Home dictation with an active user gesture. Main
+checks readiness and completed onboarding, snapshots the input language,
+writing mode, formatting choices and developer options, and reads a private
+dictionary snapshot without changing the dictionary editor's baseline.
+Unavailable vocabulary yields a warning. Professional remains blocked.
 
-- A manual audio test or an approved recording shortcut starts the existing
-  Episode 12 flow. Main owns recording IDs, consent and widget visibility.
-  The dashboard owns the stream. The worklet mixes, resamples, validates,
-  clears its recording buffer and returns only an outcome, count and clipping
-  flag. The widget keeps its capture feedback. Recording needs no model.
-- Opening AI Models invokes `window.voxtype.transcription.getStatus()`.
-  Main checks the dashboard web contents, exact main frame, local URL and
-  zero arguments. The only successful payload contains a readiness label
-  from a fixed list. Exceptions become fixed error codes. The widget has no
-  speech bridge. Neither renderer can pass paths, select a model, submit PCM
-  or invoke the adapter.
-- Main removes the status handler on dashboard close. Both close and
-  application quit dispose the coordinator idempotently. Permission rules,
-  recording consent, preferences and history settings are unchanged.
+Settings tests and existing shortcut sessions remain summary-only. This
+preserves their discard-only consent. Home dictation alone enables PCM
+delivery from the worklet. Main grants microphone access under the existing
+visible-widget checks. An eligible finalized clip can be submitted once
+through the microphone bridge with the matching main-owned session ID,
+original frame and exact local document. The renderer cannot supply paths,
+model selection, arguments or a launch command. The widget receives no PCM
+or transcript. Capture ends before inference and a retry needs a fresh start.
 
 ## Internal contracts
 
@@ -38,7 +35,7 @@ unavailable.
 
 | Model ID | Intended role |
 | --- | --- |
-| `whisper-tiny` | Evaluate on constrained devices |
+| `whisper-tiny` | Sprint 01 pinned candidate for the Home path |
 | `whisper-base` | Proposed balanced default for mixed Hindi and English |
 | `whisper-small` | Compare on more capable devices |
 
@@ -48,8 +45,8 @@ whisper.cpp integration. Confirm the exact artifact format against the
 chosen engine before accepting it. Source, license, version, byte count and
 SHA-256 are explicitly unset. Installation and verification are false.
 
-`desktop/transcription/engine.cjs` defines a disabled adapter and a
-readiness policy. A trusted future adapter must report installation and
+`desktop/transcription/engine.cjs` gates the CLI adapter on a reviewed
+inventory. Its readiness policy requires separate installation and
 verification separately for engine and model. Main compares the model ID,
 engine, multilingual capability, proposed format and compatibility flag.
 Possible states are `engine-unavailable`, `model-unavailable`,
@@ -67,12 +64,13 @@ are deferred. Existing files and renderer claims confer no trust.
 
 ### In-memory handoff
 
-`createTranscription().submit(input)` is main-internal. A future caller
+`createTranscription().submit(input)` is main-internal. Its caller
 must own a finalized, authorized recording. It supplies the positive,
 increasing main-process `sessionId`, `pcm`, `sampleRate`, `channels` and
 optional `language` and `modelId`. The language snapshot uses the existing
 input choices `auto`, `english`, `hindi` or `hinglish`. They describe user
-intent. Mapping them to a real engine needs verification. Output conversion
+intent. English and Hindi map to en and hi. Auto and Hinglish use auto.
+Roman Hinglish is not guaranteed. Output conversion
 and rewriting are separate future features.
 
 1. Reserve one session and allocate a distinct increasing request ID.
@@ -96,14 +94,11 @@ and rewriting are separate future features.
    drop the reference and clear the timer on success, failure, cancellation
    or timeout. Coordinator state retains only the phase, IDs and error code.
 
-This handoff is exercised with synthetic buffers. No production audio
-route crosses from the worklet to main in 13A. Before enabling one, add
-an explicit, one-use transfer bound to the active authorized session,
-with bounds enforced at both ends. Transfer before the worklet clears the
-buffer and adapt cleanup for detached views. Manual microphone tests must
-keep discarding. Verify the actual copy and ownership behavior of the
-selected Electron transport. Keep sample scans and inference off the UI
-thread. Measure the bounded validation cost before enabling it on live input.
+The worklet copies only the used samples into a transferable buffer,
+clears its original storage and transfers the copy to the dashboard.
+Context isolation and IPC can create further copies. Renderer, preload and
+main clear owned samples after handoff or rejection. Actual Electron copy
+semantics, main-thread validation and WAV conversion costs need measurement.
 
 ### Lifecycle and errors
 
@@ -139,59 +134,61 @@ exceed the submitted clip. Each segment requires ordered, non-overlapping
 segments and 16,000 aggregate segment text units. Unexpected fields,
 accessors and malformed values fail validation. No confidence is inferred.
 
-The reusable preview renders text as escaped React children. Only engine
-status is connected in production. There is no persistence, history,
-command interpretation, clipboard integration, insertion or sending.
+Home renders the validated original and an editable formatted copy using
+React text and textarea controls. The selected mode comes from the session.
+Clear and leaving Home remove the review. Cancellation stops the active
+request or formatting worker and rejects stale output. No retry cache,
+history, file export, clipboard, external insertion or automatic sending.
 
-## Episode 13B preparation
+### Native boundary and memory
 
-Main reserves project-relative locations `.voxtype-runtime/whisper/bin/`
-and `.voxtype-runtime/whisper/models/`. The root is Git-ignored. Episode
-13A calculates these paths without creating, scanning or populating them.
-Before any execution, separately review the following.
+The source candidate and gates are documented in [WHISPER_SETUP.md](WHISPER_SETUP.md).
+The dormant verifier checks canonical directories, exact file inventory,
+regular single-link files, sizes, file identity and SHA-256. An empty approval
+list cannot launch anything. Do not treat these checks as proof of loader
+containment or Windows compatibility.
 
-- Identify an authoritative distribution or reproducible build, exact
-  source revision, publisher, licenses and redistribution terms for the
-  engine, helper, dependencies and each model. Confirm Windows architecture,
-  CPU compatibility and required DLLs. Record independently trusted digests
-  and byte counts for each pinned artifact.
-- Validate canonical paths, regular files and approved filenames. Reject
-  symlink, junction, hard-link and traversal escapes. Protect against file
-  replacement between verification and use. Review DLL search behavior,
-  integrity failures, interrupted staging and rollback. Never search PATH
-  or accept a renderer-supplied path or command.
-- Verify the real input and output protocol. Does the chosen release support
-  bounded memory input, structured output, mixed speech, language hints,
-  interruption and predictable cleanup without creating files? Which
-  timestamp units, text encoding and error signals are actually available?
-  Keep execution disabled if these requirements cannot be established.
+The planned CLI consumes [binary stdin](https://github.com/ggml-org/whisper.cpp/blob/b5907/examples/common-whisper.cpp#L87-L108).
+Main converts normalized samples to one 16-bit little-endian WAV in memory
+(44 + 2 × sample count bytes). A fixed local CLI receives separate arguments
+for CPU-only execution, two threads, one pinned model, language, no timestamps,
+no diagnostics on stdout, stdin input and a fixed non-dash output basename.
+The [callback selection](https://github.com/ggml-org/whisper.cpp/blob/b5907/examples/cli/cli.cpp#L1059-L1071)
+needs that basename to retain the segment printer. No output writer flag is
+enabled. Confirm the binary creates no files before trusting this behavior.
 
-### Proposed process boundary
+The child uses hidden, shell-free private pipes. Stderr is drained and discarded.
+Strict streaming UTF-8 rejects incomplete sequences. Cap stdout at 64,000
+bytes and 16,000 UTF-16 units. Reject failed exits and empty text. Cancellation
+and deadlines request child termination. The adapter stays busy until close.
+This single-request CLI loads lazily and releases on exit, with no warm model
+cache or configurable idle timer. Reuse would require a separate verified
+resident protocol. A short-lived formatting worker applies the dictionary
+once via the existing formatter, with a 10-second deadline. Text over the
+formatter's 4,000-unit limit is retained verbatim with a warning.
 
-Prefer a separately supervised local helper wrapping a verified library,
-with a bounded, versioned message format over private pipes. A verified
-command-line program is another option only if its documented and tested
-interface can meet the same memory and privacy contract. No stdin format,
-command flag or bundled helper is assumed. Avoid loading native inference
-into Electron main because a crash there could take down the app.
+## Manual verification in order
 
-Main would select an absolute verified executable and fixed argument list,
-with no shell interpolation, network listener or external service. Stream
-bounded binary frames with backpressure and enforce output size before
-decoding. Discard diagnostics containing user content. On cancellation,
-timeout or crash, invalidate IDs, close pipes, stop the owned process and
-its children if needed, await exit and release memory. Require a new
-explicit action to retry. Verify no temporary audio files or network
-traffic. None of this process execution is implemented in 13A.
-
-## Episode 13C verification plan
-
-With separately approved resources and consent, test offline capture,
-silence, short input, device loss, maximum duration, cancellation at every
-stage, worker crash, retry and repeated sessions. Confirm only genuine
-text reaches review. Inspect logs and storage for leaks. Keep insertion
-disabled. Run the PRD protocol on documented hardware with pinned resources.
-Report cold start separately from 30 warm runs and report median and p95.
-Use held-out English, Hindi and mixed-language examples. Evaluate error
-rates, script, meaning, negation, numbers and technical terms with bilingual
-review. No real audio belongs in this repository.
+1. In a disposable Windows checkout with shortcuts off, run the documented
+   test, build and static validation commands. When GUI testing is permitted,
+   start the built app and inspect Home and AI Models. Expect engine unavailable,
+   no Start dictation, no microphone prompt and no download. Check again must
+   only refresh status. No absent resource should change preferences.
+2. Stop at the [download and execution gates](WHISPER_SETUP.md). After approved
+   acquisition check the exact bytes, hashes, signatures, DLL inventory,
+   minimum ISA, dependencies and process isolation. Obtain separate explicit
+   execution approval before any native run.
+3. After that approval only, test offline with synthetic 16 kHz mono silence,
+   tones and nonpersonal synthetic speech of 3, 5, 10 and 30 seconds. Capture
+   startup, total time, CPU, peak working set and release after exit. Separate
+   the first cold start from 30 repeated process launches per size. Report
+   median and p95, including model loading each time. Verify Windows UTF-8,
+   stderr separation, no file or network activity, no transcript logs, and
+   no orphan child after cancellation, timeout or crash.
+4. With additional live microphone authorization only, choose Natural, Clean
+   and Developer in turn. Start dictation on Home, verify the widget, stop,
+   review both texts, edit, clear and leave Home. Test silence, unplug,
+   cancellation, duplicate start, screen lock, 90-second limit and retry.
+   Check that tests and shortcuts still discard. Evaluate English, Hindi and
+   Hinglish with bilingual review of script, names, numbers and negations.
+   Do not claim reliable Roman Hinglish or quality without evidence.

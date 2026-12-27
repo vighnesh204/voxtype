@@ -4,6 +4,12 @@
 
 ### Added
 
+- Sprint 01 connects a separately authorized Home recording to a gated
+  CPU CLI adapter and an in-memory formatting worker. Review supports
+  original and editable text, cancellation, retry and clearing. Existing
+  tests and shortcut recordings still discard audio. Synthetic checks pass.
+  Runtime downloads are on hold and live speech recognition stays disabled.
+
 - Episode 19 extends Developer mode with five naming styles, 24 technical
   phrases, eight property expressions, API routes and HTTP status text.
   The playground gains examples and collapsible help. Five independent

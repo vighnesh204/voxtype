@@ -13,7 +13,7 @@ function candidate(id, name, intendedUse) {
 
 export const speechModels = Object.freeze([
   candidate('whisper-tiny', 'Whisper Tiny', 'Candidate for devices with limited resources.'),
-  candidate(defaultModelId, 'Whisper Base', 'Proposed default for everyday dictation.'),
+  candidate(defaultModelId, 'Whisper Base', 'Candidate for accuracy comparison.'),
   candidate('whisper-small', 'Whisper Small', 'Candidate for comparison on more capable devices.'),
 ])
 

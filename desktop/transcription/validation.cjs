@@ -45,7 +45,7 @@ const fields = ['requestId', 'sessionId', 'modelId', 'text', 'detectedLanguage',
   'durationMs', 'processingTimeMs', 'segments']
 const invalid = Object.freeze({ code: 'invalid-result' })
 const milliseconds = value => Number.isSafeInteger(value) && value >= 0
-const validText = value => typeof value === 'string' && value.length <= 16000 &&
+const validText = value => typeof value === 'string' && value.length <= 16000 && value.isWellFormed() &&
   !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(value)
 
 function normalizeResult(raw, context, audioMs) {

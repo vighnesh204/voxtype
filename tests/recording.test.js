@@ -3,13 +3,15 @@ import test from 'node:test'
 import { EventEmitter } from 'node:events'
 import { installMicrophone } from '../desktop/microphone.cjs'
 import { createTranscription } from '../desktop/transcription/coordinator.cjs'
+import { createDictation, modelId } from '../desktop/transcription/dictation.cjs'
+import { fakeSpeechEngine } from './fixtures/fakeSpeechEngine.cjs'
 import { registerSpeechStatus } from '../desktop/transcription/ipc.cjs'
 import { createShortcutManager } from '../desktop/shortcuts/manager.cjs'
 import { createPreferencesService } from '../desktop/preferences/service.cjs'
 import { createDefaults } from '../desktop/preferences/defaults.cjs'
 import { parsePreferences } from '../desktop/preferences/schema.cjs'
 
-async function fixture(behavior = 'preview') {
+async function fixture(behavior = 'preview', dictation) {
   let now = 1000
   let key
   const sent = []
@@ -45,7 +47,7 @@ async function fixture(behavior = 'preview') {
   const event = { sender: contents, senderFrame: contents.mainFrame }
   const invoke = (name, ...args) => handlers.get('microphone:' + name)(event, ...args)
   const mic = installMicrophone({
-    session, widget, window, clock, entryURL: url,
+    session, widget, window, clock, entryURL: url, dictation,
     permissionGranted: () => window.granted,
     previewActive: () => !!manager.status().previewId,
     ipcMain: { handle: (name, fn) => handlers.set(name, fn), removeHandler: name => handlers.delete(name) },
@@ -93,6 +95,81 @@ async function fixture(behavior = 'preview') {
   return { manager, mic, window, contents, widget, sent, rendered, timers, preferences, request, invoke,
     arm, complete, press, capture, handlers, saved: () => JSON.parse(saved) }
 }
+
+test('authorized dashboard handoff reaches a synthetic engine and real review worker once', async () => {
+  let calls = 0
+  const prefs = createDefaults()
+  prefs.onboarding = { completed: true, currentStep: 3 }
+  prefs.writing.mode = 'developer'
+  const engine = fakeSpeechEngine({
+    transcribe({ sessionId, requestId, modelId }) {
+      calls++
+      return { sessionId, requestId, modelId, text: 'use effect aur sync pad' }
+    },
+  })
+  const dictation = createDictation({
+    transcription: createTranscription({ engine, modelId }),
+    snapshot: () => prefs, progress() {},
+    vocabulary: async () => [{ phrase: 'sync pad', replacement: 'SyncPad', enabled: true }],
+  })
+  const f = await fixture('preview', dictation)
+  const id = await f.invoke('beginDictation')
+  f.capture(id)
+  f.invoke('phase', id, 'finalizing')
+  const submit = f.handlers.get('microphone:submit')
+  const pcm = new Float32Array(16000).fill(0.2)
+  assert.equal(await submit({ sender: {}, senderFrame: f.contents.mainFrame }, id, pcm), false)
+  const response = await f.invoke('submit', id, pcm)
+  assert.equal(response.result.text, 'use effect aur sync pad')
+  assert.equal(response.result.formattedText, 'useEffect aur SyncPad')
+  assert.equal(pcm.byteLength, 0)
+  assert.equal(await f.invoke('submit', id, new Float32Array(16000)), false)
+  assert.equal(calls, 1)
+  assert.equal(f.mic.busy(), false)
+  assert.equal(f.mic.canArm(), false)
+})
+
+test('only an authorized finalized dictation accepts PCM, exactly once', async () => {
+  let calls = 0
+  const gate = Promise.withResolvers()
+  const f = await fixture('preview', {
+    prepare: async () => ({}),
+    async submit(id, pcm, settings, signal) {
+      calls++
+      await gate.promise
+      return { phase: 'completed', result: { text: 'late' } }
+    },
+  })
+  const samples = () => new Float32Array(16000).fill(0.1)
+  const testId = await f.invoke('begin')
+  f.capture(testId)
+  f.invoke('phase', testId, 'finalizing')
+  assert.equal(await f.invoke('submit', testId, samples()), false)
+  f.invoke('end', testId)
+  const id = await f.invoke('beginDictation')
+  f.capture(id)
+  assert.equal(await f.invoke('submit', id, samples()), false)
+  f.invoke('phase', id, 'finalizing')
+  assert.equal(await f.invoke('submit', testId, samples()), false)
+  assert.equal(await f.invoke('submit', id, new Float32Array(1440001)), false)
+  const input = samples()
+  const pending = f.invoke('submit', id, input)
+  assert.equal(await f.invoke('submit', id, samples()), false)
+  assert.equal(await f.invoke('begin'), null)
+  f.mic.suspend()
+  gate.resolve()
+  assert.deepEqual(await pending, { phase: 'cancelled' })
+  assert.equal(calls, 1)
+  assert.ok(input.every(value => value === 0))
+  assert.equal(f.mic.canArm(), false)
+})
+
+test('unavailable dictation cannot open a microphone permission window', async () => {
+  const f = await fixture('preview', { prepare: async () => null })
+  assert.equal(await f.invoke('beginDictation'), null)
+  assert.equal(f.request(), false)
+  assert.equal(f.mic.busy(), false)
+})
 
 test('v2 opt-in migrates to preview only and rejects injected recording behavior', () => {
   const value = createDefaults()
