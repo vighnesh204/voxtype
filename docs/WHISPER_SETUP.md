@@ -1,8 +1,158 @@
 # VoxType offline speech compatibility and safety review
 
-Episode 13B Part 1 · 27 December 2026 · Windows x64 · Research only
+Episode 13B Parts 1 and 2 · 27 December 2026 · Windows x64 · Research only
 
-## Decision
+## Episode 13B Part 2 · Decision superseding Part 1
+
+**C · Neither current artifact qualifies for approval.** Keep the native
+CPU adapter as the preferred engineering direction. Withdraw v1.9.2 as a
+deployment candidate. A later model-loader fix changes the risk assessment.
+The upstream browser demo also has material integration and memory costs.
+JSON is optional. Private plain text is sufficient.
+
+| Gate | Decision | Reason |
+| --- | --- | --- |
+| Architecture selection | **GO** | One local engine, one multilingual model, bounded audio and one plain-text reply. Prefer a short-lived CPU child if a qualifying build emerges. |
+| Resource download | **HOLD** | No suitable patched Windows bundle or pinned WASM set established. Do not fetch the old archive or speculative weights. |
+| Resource execution | **NO-GO** | Binary identity, loader containment, dependencies, CPU dispatch, Windows policy and private output have no artifact-level proof. |
+| Production integration | **NO-GO** | Require a passing execution review, consent-bound transport and the offline, performance and language checks below. |
+
+This is a read-only evidence update. No package, binary, archive, model,
+test, build, hardware probe or live transcription was used. Part 1 below
+retains historical candidate metadata and the benchmark plan. Its estimated
+40 MB transfer applies only to the historical pair.
+
+### What changed the native decision
+
+**VERIFIED** [v1.9.5 release notes](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.5)
+include [upstream fix 60c0be6](https://github.com/ggml-org/whisper.cpp/commit/60c0be6ac8fa71b1a2ae2dd938a31a34a508e774)
+for model tensor type validation. The [CVE-2026-110810 record](https://github.com/advisories/GHSA-v488-xqq5-cf9f)
+is marked unreviewed. Its description covers releases through 1.9.4 and
+identifies 1.9.5 as mitigation. The tagged release notes corroborate the fix.
+The v1.9.2 archive predates it. A matching archive hash cannot supply that fix.
+Require evidence of this fix and review all later applicable advisories again
+when choosing a replacement. The separate [server report](https://github.com/advisories/GHSA-wvfj-wp4h-3vf2)
+concerns a server input path. Exclude the server entirely. Its applicability
+to restricted local CLI input is unverified.
+
+The [v1.9.5](https://github.com/ggml-org/whisper.cpp/releases/expanded_assets/v1.9.5)
+and [v1.9.6](https://github.com/ggml-org/whisper.cpp/releases/expanded_assets/v1.9.6)
+asset pages returned only source archives. The [latest API response](https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest)
+identified v1.9.6 with an empty asset list. Do not infer a Windows asset
+URL by substituting a new version into an old filename. A [Windows signing
+discussion](https://github.com/ggml-org/whisper.cpp/discussions/4227) reports
+application-control issues with unsigned builds. This is a compatibility
+signal only. Verify the chosen artifact's signatures and reject it if blocked.
+Never change security policy.
+
+### Windows distribution evidence
+
+| Layer | Finding | Missing proof |
+| --- | --- | --- |
+| Historical package | [4 August 2026 release](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.2), [published asset](https://github.com/ggml-org/whisper.cpp/releases/expanded_assets/v1.9.2) `whisper-bin-x64.zip`, 7.81 MB. SHA-256 `49dcc16de826f20bd53d44f947a1ae49dfa81f86cad67a64d80820cb192d674a`. | **UNVERIFIED** exact bytes. The [tag API](https://api.github.com/repos/ggml-org/whisper.cpp/releases/tags/v1.9.2) was inaccessible again. Do not reverse-calculate a byte count from rounded units. |
+| Executables | [Example targets](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/CMakeLists.txt#L85-L116) include CLI, benchmark, server, conversion and streaming tools. The [CLI target](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/cli/CMakeLists.txt) implies `whisper-cli.exe` on Windows. Only this executable would be considered. | Build targets do not certify ZIP membership. The complete list of shipped EXEs is unresolved. A future manifest must account for every entry and exclude unused tools. |
+| Expected app-local files | [Release workflow](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/.github/workflows/release.yml#L159-L214) stages SDL2 and references Whisper, GGML, GGML base and CPU libraries. The CLI links common and whisper. SDL-specific linking is separate in the examples build. | Archive inventory, exact CPU plugin filenames and recursive imports remain unknown. No evidence establishes SDL as a required CLI DLL. |
+| Windows and MSVC | Standard Windows system DLLs must resolve from the supported OS. [CMake's default MSVC runtime](https://cmake.org/cmake/help/latest/prop_tgt/MSVC_RUNTIME_LIBRARY.html) selects the DLL variant when that policy applies without overrides. [Microsoft explains dynamic CRT linkage](https://learn.microsoft.com/en-us/cpp/build/reference/md-mt-ld-use-run-time-library). | Dynamic VC runtime dependencies are plausible. Check imports for VCRUNTIME, MSVCP and UCRT, separately from app-local DLLs. Their precise versions, presence and redistribution rights cannot be inferred from CMake defaults or the development PC. |
+| OpenMP and CPU | The [CPU build](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/ggml/src/ggml-cpu/CMakeLists.txt#L69-L71) links OpenMP only when enabled. The earlier variant evidence supports evaluating baseline x64 and AVX paths independently of Haswell AVX2. | Check for an actual OpenMP dependency including possible VCOMP imports, delayed loads, fallback selection and CPU requirements of the entire chain. No verified minimum ISA or installer-free guarantee. |
+
+Reject any chain needing a system runtime installation, elevation, unsafe
+plugin search, paid tool or manual DLL hunting. A working development PC
+could mask missing dependencies on a clean ordinary user's PC.
+
+### Private text path · source-level finding
+
+**VERIFIED for tagged v1.9.2 source, UNVERIFIED on Windows and any future
+replacement.** The [WAV decoder](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/common-whisper.cpp#L87-L108)
+reads binary stdin to EOF and initializes a memory decoder. The simplest
+candidate is one bounded mono PCM16 WAV input pipe and a separate redirected
+stdout pipe per request. Preserve the worklet's Float32 input validation.
+No temporary audio or text file, HTTP service or network dependency is needed
+by this path.
+
+1. The [defaults and parser](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/cli/cli.cpp#L55-L75)
+   leave text-file output and progress off. With `--file -` alone the
+   [factory](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/cli/cli.cpp#L1045-L1081)
+   inherits the dash and suppresses the normal segment printer.
+2. **PROPOSED** give `--output-file` a fixed internal non-dash basename
+   while leaving **every file writer off**, including `--output-txt`,
+   JSON, subtitle and score options. This selects the ordinary callback.
+   The [writer guards](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/cli/cli.cpp#L1225-L1243)
+   short-circuit before opening a file when those options are false.
+   No arbitrary filename, response file, prompt or shell input is accepted.
+   Never use the Windows `CON` branch as a private pipe.
+3. Keep `--no-timestamps` and `--no-prints`, leave progress, colors,
+   confidence styling, speaker labels, translation and special tokens off.
+   The [callback](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/cli/cli.cpp#L360-L426)
+   writes ordinary segment text and flushes stdout. Preserve boundaries
+   across chunks without inserting guessed spaces. Diagnostics including
+   the stdin byte count can still reach stderr. Drain it separately with
+   bounded memory, discard it and never parse it as speech.
+4. [Windows console encoding setup](https://github.com/ggml-org/whisper.cpp/blob/v1.9.2/examples/cli/cli.cpp#L907-L913)
+   cannot certify redirected UTF-8. Require strict streaming UTF-8 decoding
+   across byte splits, explicit byte and text caps and English, Devanagari
+   and mixed-language fixtures. Preserve Unicode and reject invalid bytes,
+   unexpected decoration and incomplete output. Return only validated text
+   with the parent-owned IDs. Omit optional metadata.
+5. Buffer privately until EOF and successful child exit. A decoder failure
+   can continue to exit zero. Empty output therefore means no usable result,
+   with retry guidance. Never claim confirmed silence from exit status.
+   On cancellation, deadline or shutdown invalidate the request, close input,
+   terminate the owned process tree, reap it and discard partial text.
+   Confirm clean cancellation and no writes, inherited console, logs or
+   network traffic on the actual candidate. If output cannot be separated
+   reliably, reject the route. JSON is unnecessary for the MVP.
+
+### Native versus project-local WASM
+
+| Decision factor | Native CPU | Browser WASM CPU |
+| --- | --- | --- |
+| Cost and access | MIT core and public MIT weights. ₹0 software target, no runtime account, card, API key or quota. Full DLL rights unresolved. | Same core and weights if reused. No inherent runtime credentials or fee. Audit compiled glue and third-party rights separately. |
+| Additional software | Requires a verified local executable and its DLLs, with no external installer. | Existing Chromium could host a verified JS/WASM worker. No separate native executable. A route requiring local compilation is excluded. |
+| Engine download | Historical ZIP 7.81 MB. Patched replacement size and digest unknown. | Upstream publishes example source and a demo. No complete version-pinned, digest-backed prebuilt local bundle verified. JS, worker and WASM transfer bytes unknown. |
+| One shared model candidate | Tiny multilingual Q5_1, 32,152,673 bytes. Recheck exact engine compatibility. | The [upstream demo selector](https://github.com/ggml-org/whisper.cpp/blob/master/examples/whisper.wasm/index-tmpl.html#L64-L69) explicitly lists multilingual Tiny Q5_1. Same size only if the exact pinned artifact is used. |
+| Memory and CPU | Historical scenario 277–323 MB incremental and 527–573 MB total. Two threads initially. Replacement requires new measurements. | [Example build](https://github.com/ggml-org/whisper.cpp/blob/master/examples/whisper.wasm/CMakeLists.txt#L25-L35) enables pthreads, 512 MB initial linear memory, growth to 2000 MB. Linear capacity differs from physical residency. With a hypothetical 250 MB shell, full use of the initial allocation alone could exceed 700 MB. Peak unknown. |
+| System and Electron fit | AVX2 reference plausible. Non-AVX2, loader and signing checks outstanding. | SIMD, shared memory, isolation, local worker and asset loading must work within current Electron protections. No CSP weakening or localhost server. |
+| Privacy and maintenance | Direct private pipes are plausible. Must prove text-only behavior and cleanup. | [Binding source](https://github.com/ggml-org/whisper.cpp/blob/master/examples/whisper.wasm/emscripten.cpp#L47-L100) copies audio into WASM memory, enables realtime timestamped output and prints system information. A clean return channel and memory release need review. Do not scrape console output or reuse remote fetching. |
+| Integrity and verdict | Published historical hash, superseded loader, no approved replacement. **HOLD**. | Moving source references establish design evidence only. No verified prebuilt manifest or resource budget. **HOLD**. |
+
+### What would need acquisition later
+
+- **Historical archive only for inventory research, currently unnecessary.**
+  The [official v1.9.2 asset listing](https://github.com/ggml-org/whisper.cpp/releases/expanded_assets/v1.9.2)
+  identifies `whisper-bin-x64.zip` at 7.81 MB. Its exact contents and
+  PE imports require an authoritative manifest or authorized offline
+  inspection of that file. It cannot qualify a replacement. Skip this
+  download. No verified patched archive filename is available to prescribe.
+- **Only after engine selection**, the [pinned Tiny Q5_1 file record](https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q5_1.bin)
+  identifies `ggml-tiny-q5_1.bin` at revision
+  `5359861c739e955e79d9a303bcbc70fb988958b1`, 32,152,673 bytes.
+  [Hub metadata](https://huggingface.co/api/models/ggerganov/whisper.cpp?blobs=true)
+  reconfirmed SHA-256 `818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7`.
+  Actual bytes are needed for local integrity, compatibility and quality
+  checks. Public ungated metadata and anonymous-host policies are evidence
+  for access. Anonymous transfers remain untested. Retain MIT notices and
+  review conversion provenance and all redistribution terms below.
+
+### Simplified MVP and next step
+
+**PROPOSED** Use one verified engine, one multilingual model, two initial
+threads, one active session and plain-text review. Prefer a per-request
+child first. Consider idle reuse only after profiling. Keep existing local
+JSON preferences and in-memory dictionary UI. Future deterministic JS
+formatting and user-approved mappings can operate on validated text.
+The dictionary UI alone does not implement automatic mappings. No LLM,
+database, account, cloud backend, resident service or additional subscription
+is required for this slice. Keep professional rewriting, durable vocabulary,
+optional history, insertion, tray, model management and other approved
+roadmap items in their scheduled episodes. No change to the catalog or PRD.
+
+**Next step** Review upstream metadata for a maintained patched Windows CPU
+distribution with an official manifest, exact bytes, hashes, build evidence
+and portable dependency closure. Recheck the output path against that tag.
+If unavailable, retain the disabled adapter. Only after separate authorization
+should static archive inspection precede any synthetic runtime trial.
+
+## Episode 13B Part 1 · Historical decision
 
 **CONDITIONAL GO for further verification. Keep inference disabled.** The smallest
 candidate worth evaluating first is the upstream Windows CPU build of whisper.cpp
