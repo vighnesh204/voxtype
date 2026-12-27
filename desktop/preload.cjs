@@ -16,6 +16,9 @@ function subscribe(callback) {
 }
 
 contextBridge.exposeInMainWorld('voxtype', {
+  transcription: {
+    getStatus: () => ipcRenderer.invoke('transcription:getStatus'),
+  },
   microphone: {
     begin: () => navigator.userActivation.isActive && !document.hidden && document.hasFocus()
       ? ipcRenderer.invoke('microphone:begin') : null,

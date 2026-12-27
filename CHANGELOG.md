@@ -4,6 +4,13 @@
 
 ### Added
 
+- Offline speech recognition foundation with a disabled production adapter,
+  validated in-memory PCM handoff, cancellation, timeouts and bounded results.
+- Read-only dashboard engine status, planned multilingual model catalog
+  and reusable plain-text preview. Recording still discards audio.
+- Synthetic adapter tests, build checks for test fixture leaks and a
+  [speech recognition design](docs/SPEECH_RECOGNITION.md).
+
 - Independent recording widget with a live level display, timer, Stop,
   Cancel and brief validation feedback. It opens without requesting focus
   on the pointer's display and responds to work area changes.

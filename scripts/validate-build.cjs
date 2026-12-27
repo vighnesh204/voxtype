@@ -76,6 +76,9 @@ function parseAssets(html, errors, widget = false) {
 }
 
 function checkContents(file, text, errors) {
+  if (/VOXTYPE_TEST_ONLY_ENGINE|fakeSpeechEngine|tests[\\/]fixtures[\\/]/i.test(text)) {
+    errors.push('Test fixture reference in ' + file + '. Exclude test engines from production.')
+  }
   // Heuristics for accidental inclusion. Never echo matching contents.
   if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(text) ||
       /["']?(?:api[_-]?key|password|client[_-]?secret|access[_-]?token)["']?\s*[:=]\s*["'][^"']+["']/i.test(text) ||
@@ -127,9 +130,17 @@ function validateBuild(root = project) {
       inspect('desktop/widget/manager.cjs')
       inspect('desktop/widget/positioning.cjs')
     }
+    if (inspect('desktop/transcription', true)) {
+      for (const file of ['engine', 'coordinator', 'validation', 'ipc']) {
+        const relative = 'desktop/transcription/' + file + '.cjs'
+        if (inspect(relative)) checkContents(relative, fs.readFileSync(path.join(root, relative), 'utf8'), errors)
+      }
+    }
   }
   if (inspect('src', true) && inspect('src/core', true)) {
     for (const file of ['shortcuts.js', 'session.js', 'preview.js']) inspect('src/core/' + file)
+    if (inspect('src/core/transcription', true)) inspect('src/core/transcription/catalog.js')
+    if (inspect('src/core/audio', true)) inspect('src/core/audio/analysis.js')
   }
   if (!inspect('dist', true)) return errors
   for (const file of fs.readdirSync(path.join(root, 'dist'))) {

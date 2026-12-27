@@ -2,6 +2,8 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme, session, powerMonitor, screen, systemPreferences } = require('electron')
 const { createWidget } = require('./widget/manager.cjs')
+const { createTranscription } = require('./transcription/coordinator.cjs')
+const { registerSpeechStatus } = require('./transcription/ipc.cjs')
 const { createShortcutManager } = require('./shortcuts/manager.cjs')
 const { installMicrophone } = require('./microphone.cjs')
 const { registerShortcuts, sendStatus } = require('./shortcuts/ipc.cjs')
@@ -57,6 +59,9 @@ async function openWindow() {
 
   window.removeMenu()
   const contents = window.webContents
+  const transcription = createTranscription()
+  const removeSpeechStatus = registerSpeechStatus(ipcMain, contents, entryURL, transcription)
+  app.once('before-quit', transcription.dispose)
   const widgetSession = session.fromPartition('voxtype-widget')
   restrictSession(widgetSession, new URL('widget.html', entryURL).href)
   const widget = createWidget({
@@ -82,6 +87,9 @@ async function openWindow() {
   powerMonitor.on('lock-screen', microphone.suspend)
   app.once('before-quit', microphone.suspend)
   window.once('closed', () => {
+    app.removeListener('before-quit', transcription.dispose)
+    removeSpeechStatus()
+    transcription.dispose()
     powerMonitor.removeListener('suspend', microphone.suspend)
     powerMonitor.removeListener('lock-screen', microphone.suspend)
     app.removeListener('before-quit', microphone.suspend)

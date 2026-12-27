@@ -1,3 +1,5 @@
+import { speechModels } from './transcription/catalog.js'
+
 // Static capabilities of this build. A preview describes the UI only.
 const available = Object.freeze({ implementation: 'implemented', runtime: 'ready' })
 const preview = Object.freeze({ implementation: 'preview' })
@@ -21,7 +23,11 @@ export const features = Object.freeze({
   shortcutRecording: Object.freeze({ implementation: 'implemented', runtime: 'unknown' }),
   microphoneTest: available,
   recording: Object.freeze({ implementation: 'implemented', runtime: 'unknown' }),
-  transcription: plannedWithModel,
+  speechCatalog: available,
+  transcription: Object.freeze({
+    implementation: 'planned', runtime: 'unavailable',
+    model: speechModels.some(model => model.installed && model.verified) ? 'installed' : 'missing',
+  }),
   insertion: planned,
   rewriting: plannedWithModel,
   modelManagement: planned,

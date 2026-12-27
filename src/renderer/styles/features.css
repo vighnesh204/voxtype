@@ -143,6 +143,11 @@ form input, form select { font-weight: normal; }
 .model > div, .setting > div:first-child { flex: 1 1 200px; }
 .model p { margin-top: var(--s1); }
 .model small { color: var(--accent-ink); }
+.model .recommended { color: var(--accent-ink); font-weight: var(--bold); }
+.speech-preview { flex-wrap: wrap; }
+.speech-preview strong { color: var(--ink); }
+.speech-preview p { margin-top: var(--s1); }
+.speech-preview .transcript { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .model .badge { background: none; padding: 0; }
 .setting h2 { font-size: var(--lead); }
 .setting { padding-block: clamp(8px, 4vh - 19px, 16px); }

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EventEmitter } from 'node:events'
 import { installMicrophone } from '../desktop/microphone.cjs'
+import { createTranscription } from '../desktop/transcription/coordinator.cjs'
+import { registerSpeechStatus } from '../desktop/transcription/ipc.cjs'
 import { createShortcutManager } from '../desktop/shortcuts/manager.cjs'
 import { createPreferencesService } from '../desktop/preferences/service.cjs'
 import { createDefaults } from '../desktop/preferences/defaults.cjs'
@@ -227,6 +229,34 @@ for (const scenario of ['widget loss', 'disable', 'reset', 'suspend', 'close']) 
     assert.equal(f.contents.eventNames().length, 0)
   })
 }
+
+test('unavailable speech status leaves manual and authorized shortcut capture feedback intact', async () => {
+  const f = await fixture()
+  const service = createTranscription()
+  const remove = registerSpeechStatus({
+    handle: (name, fn) => f.handlers.set(name, fn),
+    removeHandler: name => f.handlers.delete(name),
+  }, f.contents, f.contents.getURL(), service)
+  await f.arm()
+  assert.deepEqual(f.rendered.at(-1), [1, 'ok'])
+  await f.press()
+  const id = f.sent[0][1]
+  f.capture(id)
+  const status = await f.handlers.get('transcription:getStatus')({
+    sender: f.contents, senderFrame: f.contents.mainFrame,
+  })
+  assert.equal(status.status, 'engine-unavailable')
+  assert.equal(f.widget.id, id)
+  assert.equal(f.invoke('phase', id, 'finalizing'), true)
+  assert.equal(f.invoke('end', id, 'ok'), true)
+  assert.deepEqual(f.rendered.at(-1), [id, 'ok'])
+  assert.deepEqual(f.sent, [['microphone:shortcut', id]])
+  assert.equal(service.getState().phase, 'idle')
+  remove()
+  service.dispose()
+  f.mic.dispose()
+  f.manager.shutdown()
+})
 
 test('main renderer crash clears active state, consent and timers without restarting', async () => {
   const f = await fixture()

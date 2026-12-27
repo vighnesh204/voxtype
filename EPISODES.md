@@ -53,7 +53,9 @@ Implement VoxType Episode NN only. Read PRD.md, PRD_PROMPT.md section B and the 
 | 10 | Shortcuts | VT-01. Add opt-in global toggle activation for a visual preview using Electron. Defer push-to-talk feasibility. | Test conflicts, rollback, repeat suppression, timeout, reset and cleanup. Verify focus and in-app Esc manually. |
 | 11 | Audio | VT-03. Add explicit mic test and capture with bounded mono 16 kHz PCM, level meter, silence and cutoff. Connect onboarding. | Device loss, denial, silence and 90 s stop release tracks. |
 | 12 | Widget | VT-02. Add a non-activating overlay driven by the session state machine. | No focus theft or duplicate sessions. Stop and cancel are distinct. |
-| 13 | Whisper | VT-03/09. Add verified local model import and whisper.cpp worker. Return preview first. Finish onboarding practice with a real clip. | Offline sentence works. Kill worker and retry. No persistent audio. |
+| 13A | Speech recognition foundation | VT-03/09. Define adapters, catalog, in-memory requests and validated preview. Keep execution disabled. | Synthetic success and failure tests pass. Production reports unavailable. |
+| 13B | Resource verification | Review and verify project-local engine and multilingual model resources, licenses, compatibility and transport. | Provenance, integrity and no-audio-on-disk requirements verified before execution. |
+| 13C | Offline transcription and benchmarks | Integrate verified local inference. Return preview first. Finish onboarding practice with a real clip. | Offline sentence works. Kill worker and retry. Measure quality and latency. No persistent audio. |
 | 14 | Insertion | VT-04. Implement target identity, editable-field checks, safe preview and recovery. Start with Notepad. | Run PRD compatibility matrix. Unknown target always previews. |
 | 15 | Dictionary | VT-07. Add local CRUD and longest whole-phrase matching. | Verify overlaps, Unicode, restart and conflicts. |
 | 16 | Local rewriting | VT-05. Add optional llama.cpp worker and verified model import. Limit input, time and output. Preserve originals. | No model, timeouts and changed amounts recover safely. |
@@ -174,6 +176,20 @@ Recording requires a successful foreground test, granted OS access and
 explicit consent each run. The Home demo uses sample values. See the
 [Windows checklist](README.md#manual-windows-widget-checks) for native checks.
 
+## Episode 13A implementation
+
+The dashboard can query one readiness label from Electron main. The
+production speech adapter is disabled. AI Models lists three planned
+multilingual candidates with Base recommended. No verified resources are
+bundled. The worklet still clears all captured audio and the widget retains
+its existing capture feedback.
+
+The new coordinator accepts one internal request at a time, consumes a
+bounded PCM buffer, checks both IDs and rejects invalid or late replies.
+Tests inject a synthetic engine. The
+[design record](docs/SPEECH_RECOGNITION.md) separates the implemented
+contracts from future resource verification and native process work.
+
 ## Progress log
 
 | Episode | State | Evidence | Next action |
@@ -188,4 +204,5 @@ explicit consent each run. The Home demo uses sample values. See the
 | 10 | Opt-in global toggle and visual preview implemented | `npm.cmd test` passed 67/67 including 45 prior cases. Fake adapters and clocks covered registration, conflicts, rollback, repeat filtering, timeout, stale IDs and cleanup. Migration, IPC and preload subscription tests passed. Static React markup checks passed. `npm.cmd run build` transformed 45 modules. `node scripts/validate-build.cjs` passed. | No Electron launch or live shortcut registration. User verification remains for Windows conflicts, focus, repeats, restart, Escape and cleanup. Episode 11 covers explicit microphone setup and audio. |
 | 11 | In-memory microphone test implemented | `npm.cmd test` passed 105/105 including 67 prior cases. Synthetic signals, fake media, timers, permission and preview tests passed. Static React markup checked with synthetic states. `npm.cmd run build` transformed 50 modules and emitted a local capture worklet. `node scripts/validate-build.cjs` passed. | No Electron launch, live recording or real shortcut registration. Verify permissions, devices, worklet loading, feedback, timeout and release on Windows. Episode 12 covers the widget. |
 | 12 | Floating widget and opt-in recording implemented | `npm.cmd test` passed 131/131 including 105 prior cases. Mock windows, displays, shortcuts, permissions and synthetic audio covered consent, parallel requests, failure recovery and cleanup. Static React markup passed. `npm.cmd run build` transformed 54 modules. `node scripts/validate-build.cjs` passed for both entries and the worklet. | No Electron launch, live microphone, native shortcut or Windows interaction tests. Check focus, DPI, minimized recording, interruption and release manually. Episode 13 remains unstarted. |
+| 13A | Offline speech recognition architecture implemented | `npm.cmd test` passed 165/165, including the previous 131 cases. Synthetic audio and injected adapters covered bounded requests, cleanup, timeouts, stale results and failure recovery. Static React markup checks passed. `npm.cmd run build` transformed 56 modules. `node scripts/validate-build.cjs` passed for both entries, the worklet and speech modules. | No Electron launch, microphone use, live shortcut, model download or inference. Verify AI Models on Windows. Episode 13B resource review remains pending. |
 

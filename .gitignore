@@ -12,6 +12,7 @@ Thumbs.db
 Desktop.ini
 
 # Local speech data and model files
+/.voxtype-runtime/
 models/
 recordings/
 *.wav

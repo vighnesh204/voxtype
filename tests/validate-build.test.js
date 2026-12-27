@@ -14,7 +14,14 @@ const html = `<!doctype html><html><head>
 function fixture(t, overrides = {}) {
   const root = fs.mkdtempSync(path.join(project, '.voxtype-test-'))
   const directories = ['desktop', 'desktop/preferences', 'desktop/shortcuts', 'desktop/widget', 'src', 'src/core', 'dist', 'dist/assets', 'scripts']
+  directories.push('desktop/transcription', 'src/core/transcription', 'src/core/audio')
   const files = {
+    'desktop/transcription/engine.cjs': '// disabled adapter',
+    'desktop/transcription/coordinator.cjs': '// coordinator',
+    'desktop/transcription/ipc.cjs': '// read-only status',
+    'desktop/transcription/validation.cjs': '// contracts',
+    'src/core/transcription/catalog.js': '// planned models',
+    'src/core/audio/analysis.js': '// audio limits',
     'dist/index.html': html,
     'dist/widget.html': html.replace('app.js', 'widget-local.js').replace('app.css', 'styles-local.css'),
     'dist/assets/widget-local.js': '// widget renderer',
@@ -163,6 +170,15 @@ test('private files, unreferenced assets and embedded secret markers fail withou
   assert.doesNotMatch(errors, /placeholder-only/)
   fs.writeFileSync(path.join(root, 'dist/assets/app.js'), 'const data = {"schemaVersion":1,"privacy":{"audioRetention":false}}')
   assert.match(validateBuild(root).join('\n'), /Possible credentials or preferences in dist\/assets\/app\.js/)
+})
+
+test('test-only engine markers in either renderer or desktop adapter fail build validation', t => {
+  const root = fixture(t, {
+    'dist/assets/app.js': 'VOXTYPE_TEST_ONLY_ENGINE',
+    'dist/assets/widget-local.js': 'fakeSpeechEngine',
+    'desktop/transcription/engine.cjs': "require('../../tests/fixtures/other.cjs')",
+  })
+  assert.equal(validateBuild(root).filter(message => message.includes('Test fixture reference')).length, 3)
 })
 
 test('linked assets and validation roots outside the fixture scope are refused', t => {

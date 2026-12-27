@@ -127,8 +127,11 @@ Run `npm start` and the [README walkthrough](../README.md#verification).
 - [ ] Verify keyboard navigation, focus return, system/light/dark themes,
       reduced motion, resizing and readable status labels.
 - [ ] Verify preview controls stay local, no unexpected permissions appear
-      and the live preload exposes only approved preferences, microphone and shortcut
-      actions. Follow the [shortcut checks](../README.md#manual-windows-shortcut-checks)
+      and the dashboard preload exposes only approved preferences, microphone,
+      shortcut and read-only speech status operations. Check that AI Models
+      reports an unavailable engine and disabled downloads. Exclude the local
+      runtime and synthetic test engine from release artifacts.
+      Follow the [shortcut checks](../README.md#manual-windows-shortcut-checks)
       for opt-in, conflict recovery, focus and cleanup.
 - [ ] Run the [microphone checks](../README.md#manual-windows-microphone-checks).
       Verify explicit activation, permission denial, worklet loading,

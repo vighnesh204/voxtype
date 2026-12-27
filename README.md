@@ -4,7 +4,8 @@ VoxType is an offline-first voice typing project for Windows. The current
 **Development Alpha** supports resumable onboarding, local preferences,
 an optional global shortcut, a microphone test and an independent recording
 widget. Settings → About shows version and feature information.
-Model installation, language conversion and transcription are future work.
+AI Models lists the planned multilingual candidates. Model installation,
+language conversion and live transcription are unavailable.
 
 Windows packaging, installer generation and public deployment are deferred
 until core voice typing works. See the [release guide](docs/RELEASE.md)
@@ -228,8 +229,26 @@ and invalid samples have separate feedback. This measures signal energy
 only. The processor clears the buffer after validation and returns only
 an outcome, sample count and clipping flag. Cancellation skips validation.
 VoxType provides no playback, audio files, audio history, audio logs or
-uploads. Future local Whisper integration can use this PCM format before
-discard. No model or recognizer is included.
+uploads. No model or recognizer is included.
+
+## Offline speech recognition foundation
+
+Episode 13A adds a main-process speech adapter contract and a single-request
+coordinator with PCM validation, cancellation, deadlines and bounded result
+validation. Only automated tests inject a synthetic engine. The production
+adapter always reports the engine unavailable. Recording still validates
+and discards audio in the worklet. No microphone permissions have changed.
+
+**AI Models** shows Tiny, Base and Small multilingual candidates. Base is
+the proposed default for mixed Hindi and English. No account or API key is
+needed. The dashboard can request only a readiness label through
+`window.voxtype.transcription.getStatus()`. The widget has no speech API.
+The preview can display validated plain text when a future engine is enabled.
+
+The project-local `.voxtype-runtime/` directory is reserved and Git-ignored.
+Placing files there cannot activate an engine. See the
+[speech recognition design](docs/SPEECH_RECOGNITION.md) for the in-memory
+handoff, resource verification requirements and future offline test plan.
 
 ## First launch and preferences
 
@@ -311,8 +330,8 @@ npm run build
 node scripts/validate-build.cjs
 ```
 
-Episode 12 passed 131/131 tests, including the previous 105 cases.
-Vite transformed 54 modules. Static validation passed for both HTML entries,
+Episode 13A passed 165/165 tests, including the previous 131 cases.
+Vite transformed 56 modules. Static validation passed for both HTML entries,
 their local JS, module preload and CSS
 references, the worklet URL and processor, Electron entry files, unexpected output and common private-data
 markers. A failure exits nonzero. See the [limits of static validation](docs/RELEASE.md#local-verification).
@@ -335,7 +354,9 @@ After installation and a build, disconnect from the network and run `npm start`.
    Try System, Light and Dark. Confirm sidebar and theme restoration after
    restart and check reduced motion if already enabled.
 4. Select a writing mode and check Home and Settings reflect it. In AI Models
-   check that all four download buttons are unavailable.
+   check that the engine is unavailable, all three speech candidates are
+   multilingual, Base is recommended and all four downloads are disabled.
+   Verify that no transcript, file picker or permission prompt appears.
 5. In Dictionary add “use effect” → “useEffect”, search for it, edit, cancel
    deletion and finally delete it. Confirm an entry left in memory disappears
    after a restart.
